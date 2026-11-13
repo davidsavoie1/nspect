@@ -3,7 +3,7 @@ import { flex, isFlex, unflex } from "./flex";
 import { isOpt, opt } from "./opt";
 import { failSafeCheck, getPred, setPred } from "./pred";
 import { getSpread, setSpread } from "./spreadHelpers";
-import { entries, get, isColl, isFunc, set, typeOf } from "./util";
+import { entries, get, isColl, isFunc, set, thenAll, typeOf } from "./util";
 
 /* Combine multiple specs together, merging all the predicate functions
  * in a single one and reducing collections in a single one where each
@@ -87,13 +87,14 @@ function createAndPred(preds = []) {
   /* If only a single function pred, return it. */
   if (fnPreds.length === 1) return fnPreds[0];
 
-  async function allPass(value, getFrom, options) {
-    const results = await Promise.all(
-      fnPreds.map((pred) => failSafeCheck(pred, value, getFrom, options))
+  function allPass(value, getFrom, options) {
+    return thenAll(
+      fnPreds.map((pred) => failSafeCheck(pred, value, getFrom, options)),
+      (results) => {
+        const firstInvalidIndex = results.findIndex((res) => res !== true);
+        return firstInvalidIndex < 0 ? true : results[firstInvalidIndex];
+      }
     );
-
-    const firstInvalidIndex = results.findIndex((res) => res !== true);
-    return firstInvalidIndex < 0 ? true : results[firstInvalidIndex];
   }
 
   /* Attach predicates on the function itself, for reference. */

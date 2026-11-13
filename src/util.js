@@ -3,6 +3,8 @@ import { typeOf } from "./typeOf.js";
 
 export { typeOf } from "./typeOf.js";
 
+const NOOP = () => {};
+
 const isType = (type) => (x) => typeOf(x) === type;
 
 export const isArr = isType("array");
@@ -137,10 +139,10 @@ export const normalizePath = (x) => {
   return Array.isArray(x)
     ? x
     : typeof x === "string"
-    ? x.split(".")
-    : typeof x === "number"
-    ? [x]
-    : null;
+      ? x.split(".")
+      : typeof x === "number"
+        ? [x]
+        : null;
 };
 
 /* Given a value and a current path, return the sub value
@@ -159,4 +161,41 @@ export function getFromValue(relPath, currPath = [], value) {
 
 export function getOwn(value) {
   return value && value[OWN];
+}
+
+/**
+ * Apply a function to a plain value or chain it to a thenable.
+ * The function is called synchronously when the value is synchronous.
+ * Its second argument indicates whether the value had to be resolved.
+ *
+ * @template T, R
+ * @param {T | PromiseLike<T>} maybePromise
+ * @param {(value: T, isAsync: boolean) => R | PromiseLike<R>} [fn]
+ * @returns {R | PromiseLike<R>}
+ */
+export function then(maybePromise, fn = NOOP) {
+  if (isPromise(maybePromise))
+    return maybePromise.then((value) => fn(value, true));
+
+  return fn(maybePromise, false);
+}
+
+/**
+ * Apply a function to an array of plain values and/or thenables.
+ * If at least one value is thenable, resolve them all with `Promise.all`
+ * before calling the function; otherwise, call it synchronously with the
+ * original array. Input order is preserved in both cases. The function's
+ * second argument indicates whether any value had to be resolved.
+ *
+ * @template T, R
+ * @param {Array<T | PromiseLike<T>>} maybePromises
+ * @param {(values: T[], isAsync: boolean) => R | PromiseLike<R>} [fn]
+ * @returns {R | PromiseLike<R>}
+ */
+export function thenAll(maybePromises = [], fn = NOOP) {
+  if (maybePromises.some(isPromise)) {
+    return Promise.all(maybePromises).then((value) => fn(value, true));
+  }
+
+  return fn(maybePromises, false);
 }

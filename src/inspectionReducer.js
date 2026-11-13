@@ -9,6 +9,7 @@ import {
   isFunc,
   keys,
   set,
+  then,
   typeOf,
 } from "./util";
 import { DEPS, DEPS_SEPARATOR, ERRORS, OWN } from "./constants";
@@ -27,7 +28,7 @@ import {
   validatePred,
 } from "./inspectionHelpers";
 
-export async function inspectionReducer(
+export function inspectionReducer(
   prevAcc = {},
   nextValue,
   {
@@ -123,21 +124,22 @@ export async function inspectionReducer(
       /* If value did change, return undefined when inactive,
        * invalid meta result if invalid
        * or validate next value. */
-      const nextRes =
+      return then(
         !isActive || !shouldValidate
           ? undefined
           : metaRes !== true
-          ? metaRes
-          : await validateOwn(nextValue);
+            ? metaRes
+            : validateOwn(nextValue),
 
-      /* Flag as changed */
-      return {
-        active,
-        changed: hasChanged,
-        deps: ownDeps,
-        res: nextRes,
-        value: nextValue,
-      };
+        (nextRes) => ({
+          active,
+          /* Flag as changed */
+          changed: hasChanged,
+          deps: ownDeps,
+          res: nextRes,
+          value: nextValue,
+        })
+      );
     } else {
       /* If inactive or not to be validated, return undefined result. */
       if (!isActive || !shouldValidate)
@@ -174,75 +176,84 @@ export async function inspectionReducer(
     .flatMap(keys)
     .reduce((ks, k) => (ks.includes(k) || k === "..." ? ks : [...ks, k]), []);
 
-  const { changed, deps, res, value } = await allKeys.reduce(
-    async (accPromise, k) => {
-      const acc = await accPromise;
+  return then(
+    allKeys.reduce(
+      (accMaybePromise, k) => {
+        return then(accMaybePromise, (acc) => {
+          const subVal = get(k, nextValue);
 
-      const subVal = get(k, nextValue);
+          const subSelection = isColl(selection)
+            ? (get(k, selection) ?? getSpread(selection) ?? false)
+            : selection;
 
-      const subSelection = isColl(selection)
-        ? get(k, selection) ?? getSpread(selection) ?? false
-        : selection;
+          const subAcc =
+            typeOf(prevValue) !== nextType
+              ? {}
+              : {
+                  active: isColl(prevActive) ? get(k, prevActive) : prevActive,
+                  deps: get(k, prevDeps),
+                  res: get(k, prevRes),
+                  value: get(k, prevValue),
+                };
 
-      const subAcc =
-        typeOf(prevValue) !== nextType
-          ? {}
-          : {
-              active: isColl(prevActive) ? get(k, prevActive) : prevActive,
-              deps: get(k, prevDeps),
-              res: get(k, prevRes),
-              value: get(k, prevValue),
-            };
+          return then(
+            inspectionReducer(subAcc, subVal, {
+              active: isColl(active) ? get(k, active) : active,
+              ensure: get(k, _ensure) ?? getSpread(_ensure),
+              key: k,
+              path: [...path, k],
+              prevRootValue,
+              required: get(k, _required) ?? getSpread(_required),
+              rootValue,
+              selection: subSelection,
+              spec: get(k, _spec) ?? getSpread(_spec),
+            }),
+            (subReduced) => {
+              const {
+                changed: subChanged,
+                deps: subDeps,
+                res: subRes,
+                value: subValue,
+              } = subReduced;
 
-      const subReduced = await inspectionReducer(subAcc, subVal, {
-        active: isColl(active) ? get(k, active) : active,
-        ensure: get(k, _ensure) ?? getSpread(_ensure),
-        key: k,
-        path: [...path, k],
-        prevRootValue,
-        required: get(k, _required) ?? getSpread(_required),
-        rootValue,
-        selection: subSelection,
-        spec: get(k, _spec) ?? getSpread(_spec),
-      });
+              return {
+                ...acc,
+                changed: acc.changed || subChanged,
+                deps: set(k, subDeps, acc.deps),
+                res: set(k, subRes, acc.res),
+                value: set(k, subValue, acc.value),
+              };
+            }
+          );
+        });
+      },
+      {
+        deps: fromEntries([], nextType),
+        res: fromEntries([], nextType),
+        value: fromEntries([], nextType),
+      }
+    ),
+    ({ changed, deps, res, value }) => {
+      const metaRes = checkMeta(value);
+      return then(
+        !shouldValidate
+          ? undefined
+          : metaRes !== true
+            ? metaRes
+            : invalidated || changed
+              ? validateOwn(value)
+              : getOwn(prevRes),
+        (ownRes) => {
+          if (ownRes !== undefined) res[OWN] = ownRes;
 
-      const {
-        changed: subChanged,
-        deps: subDeps,
-        res: subRes,
-        value: subValue,
-      } = subReduced;
+          if (ownDeps) deps[DEPS] = ownDeps;
 
-      return {
-        ...acc,
-        changed: acc.changed || subChanged,
-        deps: set(k, subDeps, acc.deps),
-        res: set(k, subRes, acc.res),
-        value: set(k, subValue, acc.value),
-      };
-    },
-    {
-      deps: fromEntries([], nextType),
-      res: fromEntries([], nextType),
-      value: fromEntries([], nextType),
+          const errors = flatMapErrors(entries(res), ownRes, value);
+          if (errors.length > 0) res[ERRORS] = errors;
+
+          return { active, changed, deps, res, value };
+        }
+      );
     }
   );
-
-  const metaRes = checkMeta(value);
-  const ownRes = !shouldValidate
-    ? undefined
-    : metaRes !== true
-    ? metaRes
-    : invalidated || changed
-    ? await validateOwn(value)
-    : getOwn(prevRes);
-
-  if (ownRes !== undefined) res[OWN] = ownRes;
-
-  if (ownDeps) deps[DEPS] = ownDeps;
-
-  const errors = flatMapErrors(entries(res), ownRes, value);
-  if (errors.length > 0) res[ERRORS] = errors;
-
-  return { active, changed, deps, res, value };
 }

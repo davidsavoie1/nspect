@@ -1,7 +1,8 @@
 import { inspect } from "./inspect";
+import { then } from "./util";
 
 /* Inspect value and return value if valid, throw result if invalid. */
-export async function conform({
+export function conform({
   ensure,
   required,
   selection,
@@ -9,16 +10,17 @@ export async function conform({
   stopEarly = false,
   value,
 }) {
-  const res = await inspect({
-    ensure,
-    required,
-    selection,
-    spec,
-    stopEarly,
-    value,
-  });
-
-  interpretConform(res);
+  return then(
+    inspect({
+      ensure,
+      required,
+      selection,
+      spec,
+      stopEarly,
+      value,
+    }),
+    interpretConform
+  );
 }
 
 function interpretConform(result) {

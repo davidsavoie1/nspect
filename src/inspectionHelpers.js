@@ -1,5 +1,5 @@
 import equal from "fast-deep-equal/es6";
-import { getFromValue, isColl, isFunc, isPromise, typeOf } from "./util";
+import { getFromValue, isColl, isFunc, isPromise, then, typeOf } from "./util";
 import { DEPS, DEPS_SEPARATOR, MISSING_VALUES, VALID } from "./constants";
 import { failSafeCheck } from "./pred";
 import { getMessage } from "./messages";
@@ -43,11 +43,11 @@ export function createCollTypePred(collType) {
 }
 
 /* Validate a value against a predicate */
-export async function validatePred(value, { getFrom, pred, ...options }) {
+export function validatePred(value, { getFrom, pred, ...options }) {
   if (!pred) return undefined;
-  const res = await failSafeCheck(pred, value, getFrom, options);
-
-  return res === true ? undefined : res;
+  return then(failSafeCheck(pred, value, getFrom, options), (res) =>
+    res === true ? undefined : res
+  );
 }
 
 export function validatePredSpecma(pred, value, getFrom, options) {

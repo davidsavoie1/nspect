@@ -7,6 +7,8 @@ import {
   isFunc,
   keys,
   set,
+  then,
+  thenAll,
   typeOf,
 } from "./util";
 import { ERRORS, OWN } from "./constants";
@@ -24,7 +26,7 @@ import {
   validatePred,
 } from "./inspectionHelpers";
 
-export async function inspect({
+export function inspect({
   ensure,
   required,
   selection,
@@ -32,20 +34,21 @@ export async function inspect({
   stopEarly = false, // Should validation stop as soon as an error is encountered,
   value,
 }) {
-  const inspection = await _inspect({
-    ensure,
-    required,
-    rootValue: value,
-    selection,
-    spec,
-    stopEarly,
-    value,
-  });
-
-  return { ...explain(inspection), value };
+  return then(
+    _inspect({
+      ensure,
+      required,
+      rootValue: value,
+      selection,
+      spec,
+      stopEarly,
+      value,
+    }),
+    (inspection) => ({ ...explain(inspection), value })
+  );
 }
 
-async function _inspect({
+function _inspect({
   ensure,
   key,
   path = [],
@@ -93,60 +96,68 @@ async function _inspect({
   /* EXECUTION */
 
   const metaRes = checkMeta(value);
-  const ownRes = !shouldValidate
-    ? undefined
-    : metaRes !== true
-    ? metaRes
-    : await validateOwn(value);
+  return then(
+    !shouldValidate
+      ? undefined
+      : metaRes !== true
+        ? metaRes
+        : validateOwn(value),
+    (ownRes) => {
+      /* If not a collection, return own result only. */
+      if (!isColl(value)) return ownRes;
 
-  /* If not a collection, return own result only. */
-  if (!isColl(value)) return ownRes;
+      /* If collection, reduce children in new reduced result */
+      const nextType = typeOf(value);
 
-  /* If collection, reduce children in new reduced result */
-  const nextType = typeOf(value);
+      const baseAcc = fromEntries([], nextType);
 
-  const baseAcc = fromEntries([], nextType);
+      /* If stopping early and base value is already invalid, do not validate children */
+      if (stopEarly && ownRes !== undefined)
+        return attachOwnRes({ ownRes, res: baseAcc, value });
 
-  /* If stopping early and base value is already invalid, do not validate children */
-  if (stopEarly && ownRes !== undefined)
-    return attachOwnRes({ ownRes, res: baseAcc, value });
+      const allKeys = [_spec, _required, _ensure, selection, value]
+        .filter(isColl)
+        .flatMap(keys)
+        .reduce(
+          (ks, k) => (ks.includes(k) || k === "..." ? ks : [...ks, k]),
+          []
+        );
 
-  const allKeys = [_spec, _required, _ensure, selection, value]
-    .filter(isColl)
-    .flatMap(keys)
-    .reduce((ks, k) => (ks.includes(k) || k === "..." ? ks : [...ks, k]), []);
+      /* Execute all sub validations at once, in parallel */
+      return thenAll(
+        allKeys.map((k) => {
+          const subVal = get(k, value);
 
-  /* Execute all sub validations at once, in parallel */
-  const resEntries = await Promise.all(
-    allKeys.map(async (k) => {
-      const subVal = get(k, value);
+          const subSelection = isColl(selection)
+            ? (get(k, selection) ?? getSpread(selection) ?? false)
+            : selection;
 
-      const subSelection = isColl(selection)
-        ? get(k, selection) ?? getSpread(selection) ?? false
-        : selection;
+          return then(
+            _inspect({
+              ensure: get(k, _ensure) ?? getSpread(_ensure),
+              key: k,
+              path: [...path, k],
+              required: get(k, _required) ?? getSpread(_required),
+              rootValue,
+              selection: subSelection,
+              spec: get(k, _spec) ?? getSpread(_spec),
+              stopEarly,
+              value: subVal,
+            }),
+            (subRes) => [k, subRes]
+          );
+        }, baseAcc),
+        (resEntries) => {
+          const res = resEntries.reduce(
+            (acc, [k, subRes]) => set(k, subRes, acc),
+            baseAcc
+          );
 
-      const subRes = await _inspect({
-        ensure: get(k, _ensure) ?? getSpread(_ensure),
-        key: k,
-        path: [...path, k],
-        required: get(k, _required) ?? getSpread(_required),
-        rootValue,
-        selection: subSelection,
-        spec: get(k, _spec) ?? getSpread(_spec),
-        stopEarly,
-        value: subVal,
-      });
-
-      return [k, subRes];
-    }, baseAcc)
+          return attachOwnRes({ ownRes, res, value });
+        }
+      );
+    }
   );
-
-  const res = resEntries.reduce(
-    (acc, [k, subRes]) => set(k, subRes, acc),
-    baseAcc
-  );
-
-  return attachOwnRes({ ownRes, res, value });
 }
 
 function attachOwnRes({ ownRes, res, value }) {
