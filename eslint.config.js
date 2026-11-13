@@ -1,0 +1,23 @@
+import js from "@eslint/js";
+import { defineConfig, globalIgnores } from "eslint/config";
+import prettier from "eslint-config-prettier";
+import globals from "globals";
+
+export default defineConfig([
+  globalIgnores(["dist/**", "sandbox/**"]),
+  {
+    name: "nspect:javascript",
+    files: ["src/**/*.js"],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "module",
+      globals: globals.browser,
+    },
+    rules: {
+      "no-console": "warn",
+      "no-unused-vars": ["error", { ignoreRestSiblings: true }],
+    },
+  },
+  prettier,
+]);

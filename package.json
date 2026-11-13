@@ -34,19 +34,22 @@
   "types": "dist/nspect.d.ts",
   "scripts": {
     "build": "microbundle -f modern,esm,cjs",
-    "dev": "microbundle watch -f modern,esm,cjs"
+    "dev": "microbundle watch -f modern,esm,cjs",
+    "format": "prettier --write src",
+    "format:check": "prettier --check src",
+    "lint": "eslint src"
   },
   "files": [
     "dist"
   ],
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "create-vite": "^5.2.0",
-    "eslint": "^7.10.0",
-    "eslint-config-prettier": "^6.12.0",
-    "eslint-plugin-import": "^2.22.1",
-    "eslint-plugin-prettier": "^3.1.4",
+    "eslint": "^10.14.0",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^17.14.0",
     "microbundle": "^0.14.2",
-    "prettier": "^2.1.2"
+    "prettier": "^3.10.1"
   },
   "dependencies": {
     "fast-deep-equal": "^3.1.3"
