@@ -17,7 +17,7 @@ import { unflex } from "./flex";
 import { isOpt } from "./opt";
 import { getPred } from "./pred";
 import { getSpread } from "./spreadHelpers";
-import { flatMapErrors } from "./results";
+import { flatMapErrors, isResult } from "./results";
 import {
   anyDepChanged,
   combineSyncPreds,
@@ -110,7 +110,7 @@ export function inspectionReducer(
   /* Prepare a predicate function to validate own predicate. */
   const validateOwn = (x) => {
     if (!isActive) return undefined;
-    return validatePred(x, { getFrom, key, path, pred: ownPred });
+    return validatePred(x, { getFrom, key, path, pred: ownPred, rootValue });
   };
 
   /* EXECUTION */
@@ -170,6 +170,9 @@ export function inspectionReducer(
 
   /* If collection, reduce children in new reduced values */
   const nextType = typeOf(nextValue);
+  /* A marked previous result came from a complete alternative spec. Its
+   * children are not cached results of the current collection spec. */
+  const prevChildRes = isResult(prevRes) ? undefined : prevRes;
 
   const allKeys = [_spec, _required, _ensure, selection, nextValue]
     .filter(isColl)
@@ -192,7 +195,7 @@ export function inspectionReducer(
               : {
                   active: isColl(prevActive) ? get(k, prevActive) : prevActive,
                   deps: get(k, prevDeps),
-                  res: get(k, prevRes),
+                  res: get(k, prevChildRes),
                   value: get(k, prevValue),
                 };
 
@@ -244,9 +247,15 @@ export function inspectionReducer(
               ? validateOwn(value)
               : getOwn(prevRes),
         (ownRes) => {
-          if (ownRes !== undefined) res[OWN] = ownRes;
-
           if (ownDeps) deps[DEPS] = ownDeps;
+
+          /* A structured result returned by a combinator already represents
+           * the complete result for this node. */
+          if (isResult(ownRes)) {
+            return { active, changed, deps, res: ownRes, value };
+          }
+
+          if (ownRes !== undefined) res[OWN] = ownRes;
 
           const errors = flatMapErrors(entries(res), ownRes, value);
           if (errors.length > 0) res[ERRORS] = errors;

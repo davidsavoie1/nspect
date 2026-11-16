@@ -16,7 +16,7 @@ import { unflex } from "./flex";
 import { isOpt } from "./opt";
 import { getPred } from "./pred";
 import { getSpread } from "./spreadHelpers";
-import { explain, flatMapErrors } from "./results";
+import { explain, flatMapErrors, isResult } from "./results";
 import {
   combineSyncPreds,
   createCollTypePred,
@@ -35,7 +35,7 @@ export function inspect({
   value,
 }) {
   return then(
-    _inspect({
+    inspectSpec({
       ensure,
       required,
       rootValue: value,
@@ -48,7 +48,7 @@ export function inspect({
   );
 }
 
-function _inspect({
+export function inspectSpec({
   ensure,
   key,
   path = [],
@@ -91,7 +91,7 @@ function _inspect({
 
   /* Prepare a predicate function to validate own predicate. */
   const validateOwn = (x) =>
-    validatePred(x, { getFrom, key, path, pred: ownPred });
+    validatePred(x, { getFrom, key, path, pred: ownPred, rootValue });
 
   /* EXECUTION */
 
@@ -103,6 +103,11 @@ function _inspect({
         ? metaRes
         : validateOwn(value),
     (ownRes) => {
+      /* A structured result returned by a combinator already represents
+       * the inspection of this node and should not be interpreted as its
+       * own predicate result or traversed a second time. */
+      if (isResult(ownRes)) return ownRes;
+
       /* If not a collection, return own result only. */
       if (!isColl(value)) return ownRes;
 
@@ -133,7 +138,7 @@ function _inspect({
             : selection;
 
           return then(
-            _inspect({
+            inspectSpec({
               ensure: get(k, _ensure) ?? getSpread(_ensure),
               key: k,
               path: [...path, k],

@@ -1,5 +1,15 @@
-import { ERRORS } from "./constants";
+import { ERRORS, RESULT } from "./constants";
 import { get, getOwn, isColl } from "./util";
+
+/* Mark a structured inspection result returned through a predicate. */
+export function tagAsResult(result) {
+  if (isColl(result)) result[RESULT] = true;
+  return result;
+}
+
+export function isResult(result) {
+  return isColl(result) && !!result[RESULT];
+}
 
 /* Aggregate a list of errors saved on `ERRORS` key,
  * prepending the new key to the previous path. */
