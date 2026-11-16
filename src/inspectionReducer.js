@@ -5,6 +5,7 @@ import {
   get,
   getFromValue,
   getOwn,
+  isArr,
   isColl,
   isFunc,
   keys,
@@ -100,9 +101,16 @@ export function inspectionReducer(
 
     /* Keep track of dependencies so that, on next inspection,
      * if any of those values changes, it will invalidate this result. */
-    ownDeps = [ownDeps || "", relPathOrFn]
-      .filter((x) => x)
-      .join(DEPS_SEPARATOR);
+    if (isArr(relPathOrFn)) {
+      /* Typed paths may contain keys that cannot be serialized safely.
+       * Until dependencies use a typed representation too, conservatively
+       * invalidate the node on every inspection. */
+      ownDeps = true;
+    } else {
+      ownDeps = [ownDeps || "", relPathOrFn]
+        .filter((x) => x)
+        .join(DEPS_SEPARATOR);
+    }
 
     return getFromValue(relPathOrFn, path, rootValue);
   }

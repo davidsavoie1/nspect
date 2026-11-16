@@ -251,4 +251,33 @@ describe("getFrom paths", () => {
 
     expect(inspect({ spec, value }).valid).toBe(true);
   });
+
+  it("preserves exact key types in array paths", () => {
+    const objectKey = { id: 1 };
+    const symbolKey = Symbol("key");
+    const value = new Map([
+      [1, "number"],
+      ["1", "string"],
+      [undefined, "undefined"],
+      [null, "null"],
+      [objectKey, "object"],
+      [symbolKey, "symbol"],
+      ["target", 0],
+    ]);
+    const spec = new Map([
+      [
+        "target",
+        (_value, getFrom) =>
+          (getFrom(["..", 1]) === "number" &&
+            getFrom(["..", "1"]) === "string" &&
+            getFrom(["..", undefined]) === "undefined" &&
+            getFrom(["..", null]) === "null" &&
+            getFrom(["..", objectKey]) === "object" &&
+            getFrom(["..", symbolKey]) === "symbol") ||
+          "typed path lost a key type",
+      ],
+    ]);
+
+    expect(inspect({ spec, value }).valid).toBe(true);
+  });
 });

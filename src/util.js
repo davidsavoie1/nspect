@@ -164,12 +164,15 @@ export const normalizePath = (x) => {
 /* Given a value and a current path, return the sub value
  * at a path relative to current one. */
 export function getFromValue(relPath, currPath = [], value) {
-  const newPath = relPath.split("/").reduce((acc, move) => {
-    if ([null, undefined, "", "."].includes(move)) return acc;
+  const isPathArray = isArr(relPath);
+  const moves = isPathArray ? relPath : relPath.split("/");
+
+  const newPath = moves.reduce((acc, move) => {
+    if (move === "." || (!isPathArray && move === "")) return acc;
 
     if (move === "..") return acc.slice(0, -1);
 
-    return [...acc, parsePathKey(move)];
+    return [...acc, isPathArray ? move : parsePathKey(move)];
   }, currPath);
   return getPath(newPath, value);
 }
