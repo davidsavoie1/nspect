@@ -19,5 +19,18 @@ export default defineConfig([
       "no-unused-vars": ["error", { ignoreRestSiblings: true }],
     },
   },
+  {
+    name: "nspect:tests",
+    files: ["test/**/*.js"],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "module",
+      globals: globals.node,
+    },
+    rules: {
+      "no-unused-vars": ["error", { ignoreRestSiblings: true }],
+    },
+  },
   prettier,
 ]);

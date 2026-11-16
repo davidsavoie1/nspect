@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+
+import nspect from "./nspect.js";
+
+const { inspect, spread } = nspect;
+
+describe("spread", () => {
+  it.each([
+    ["object", {}, { bad: 1 }],
+    ["array", [], [1]],
+    ["Map", new Map(), new Map([["bad", 1]])],
+  ])("applies a spread predicate to a %s", (_, spec, value) => {
+    const result = inspect({
+      spec: spread(() => "spread failure", spec),
+      value,
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.error.reason).toBe("spread failure");
+  });
+
+  it("supports the legacy '...' entry in a Map spec", () => {
+    const result = inspect({
+      spec: new Map([["...", () => "spread failure"]]),
+      value: new Map([["bad", 1]]),
+    });
+
+    expect(result).toMatchObject({
+      error: { reason: "spread failure" },
+      valid: false,
+    });
+  });
+});
