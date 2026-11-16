@@ -11,6 +11,7 @@ import {
 import { DEPS, DEPS_SEPARATOR, MISSING_VALUES, VALID } from "./constants";
 import { checkPred } from "./pred";
 import { getMessage } from "./messages";
+import { explain, isResult } from "./results";
 
 export function anyDepChanged({ deps, path, prevRootValue, rootValue }) {
   const relPaths = depsToRelPaths(deps);
@@ -59,19 +60,29 @@ export function validatePred(value, { getFrom, pred, ...options }) {
 }
 
 export function validatePredSpecma(pred, value, getFrom, options) {
-  if (!pred) return interpretPredAnswer(true);
+  if (!pred) return interpretPredAnswer(true, value);
   const ans = checkPred(pred, value, getFrom, options);
-  return interpretPredAnswer(ans);
+  return interpretPredAnswer(ans, value);
 }
 
-function interpretPredAnswer(ans) {
+function interpretPredAnswer(ans, value) {
+  if (isResult(ans)) {
+    const inspection = explain(ans, value);
+    if (inspection.valid) return VALID;
+
+    return {
+      valid: false,
+      reason: inspection.error?.reason ?? getMessage("isInvalid"),
+    };
+  }
+
   if (ans === true) return VALID;
 
   if (isPromise(ans)) {
     return {
       valid: null,
       promise: ans.then((promisedAns) => {
-        return interpretPredAnswer(promisedAns);
+        return interpretPredAnswer(promisedAns, value);
       }),
     };
   }
