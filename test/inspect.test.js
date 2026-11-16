@@ -237,6 +237,52 @@ describe("selection scope", () => {
   });
 });
 
+describe("result shape", () => {
+  it("unites rule, selection and value keys on an actual collection", () => {
+    const result = inspect({
+      ensure: { fromEnsure: true },
+      required: { fromRequired: true },
+      selection: {
+        fromEnsure: true,
+        fromRequired: true,
+        fromSelection: true,
+        fromSpec: true,
+        fromValue: true,
+      },
+      spec: { fromSpec: () => true },
+      value: { fromValue: 1 },
+    });
+
+    expect(Object.keys(result.result)).toEqual([
+      "fromSpec",
+      "fromRequired",
+      "fromEnsure",
+      "fromSelection",
+      "fromValue",
+    ]);
+  });
+
+  it("keeps an absent expected collection terminal", () => {
+    const result = inspect({
+      required: { address: { street: true } },
+      value: {},
+    });
+
+    expect(result.result.address).toBe("is required");
+    expect(result.error.pathname).toBe("address");
+  });
+
+  it("keeps a collection type mismatch terminal", () => {
+    const result = inspect({
+      spec: { address: { street: () => true } },
+      value: { address: "not an object" },
+    });
+
+    expect(result.result.address).toBe("must be of type object");
+    expect(result.error.pathname).toBe("address");
+  });
+});
+
 describe("dynamic presence rules", () => {
   it.each(["required", "ensure"])(
     "preserves getFrom through nested %s functions",
