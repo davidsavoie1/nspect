@@ -99,6 +99,7 @@ describe("inspect", () => {
 
 describe("inspection conveniences", () => {
   const spec = (value) => value > 0 || "must be positive";
+  const asyncSpec = async (value) => spec(value);
 
   it("adapts check and isValid to synchronous predicates", () => {
     expect(check({ spec, value: -1 })).toBe("must be positive");
@@ -120,6 +121,52 @@ describe("inspection conveniences", () => {
         value: -1,
       });
     }
+  });
+
+  it("adapts check and isValid to asynchronous predicates", async () => {
+    await expect(check({ spec: asyncSpec, value: -1 })).resolves.toBe(
+      "must be positive"
+    );
+    await expect(check({ spec: asyncSpec, value: 1 })).resolves.toBe(true);
+    await expect(isValid({ spec: asyncSpec, value: -1 })).resolves.toBe(false);
+    await expect(isValid({ spec: asyncSpec, value: 1 })).resolves.toBe(true);
+  });
+
+  it("resolves conform with the original valid value", async () => {
+    const value = { amount: 1 };
+    const objectSpec = async (candidate) =>
+      candidate.amount > 0 || "must be positive";
+
+    await expect(conform({ spec: objectSpec, value })).resolves.toBe(value);
+  });
+
+  it("rejects conform with validation details for an asynchronous invalidity", async () => {
+    await expect(conform({ spec: asyncSpec, value: -1 })).rejects.toMatchObject(
+      {
+        details: {
+          reason: "must be positive",
+          value: -1,
+        },
+        message: "must be positive",
+      }
+    );
+  });
+
+  it.each([
+    ["check", check],
+    ["isValid", isValid],
+    ["conform", conform],
+  ])("propagates predicate rejections through %s", async (_, fn) => {
+    const error = new Error("predicate failed");
+
+    await expect(
+      fn({
+        spec: async () => {
+          throw error;
+        },
+        value: 1,
+      })
+    ).rejects.toBe(error);
   });
 });
 
