@@ -73,7 +73,7 @@ export function inspectSpec({
   const isRequired = _required && !isOpt(_required);
   const mustEnsure = _ensure && !isOpt(_ensure);
   const shouldValidate =
-    isRequired || mustEnsure || (!!selection && value !== undefined);
+    !!selection && (isRequired || mustEnsure || value !== undefined);
 
   const firstColl = [_spec, _required, _ensure, selection].find(isColl);
   const collType = firstColl && typeOf(firstColl);

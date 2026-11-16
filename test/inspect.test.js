@@ -122,3 +122,70 @@ describe("inspection conveniences", () => {
     }
   });
 });
+
+describe("selection scope", () => {
+  it("ignores spec, required and ensure outside the selection", () => {
+    let predicateCalled = false;
+    const result = inspect({
+      ensure: { excluded: true },
+      required: { excluded: true },
+      selection: { included: true },
+      spec: {
+        excluded: () => {
+          predicateCalled = true;
+          return "invalid";
+        },
+      },
+      value: {},
+    });
+
+    expect(result.valid).toBe(true);
+    expect(predicateCalled).toBe(false);
+  });
+
+  it.each([undefined, null, ""])(
+    "rejects a selected required value of %j",
+    (value) => {
+      const result = inspect({
+        required: { field: true },
+        selection: { field: true },
+        value: { field: value },
+      });
+
+      expect(result.valid).toBe(false);
+      expect(result.error.pathname).toBe("field");
+    }
+  );
+
+  it("requires only presence for a selected ensure value", () => {
+    const missing = inspect({
+      ensure: { field: true },
+      selection: { field: true },
+      value: {},
+    });
+    const nullValue = inspect({
+      ensure: { field: true },
+      selection: { field: true },
+      value: { field: null },
+    });
+    const emptyString = inspect({
+      ensure: { field: true },
+      selection: { field: true },
+      value: { field: "" },
+    });
+
+    expect(missing.valid).toBe(false);
+    expect(nullValue.valid).toBe(true);
+    expect(emptyString.valid).toBe(true);
+  });
+
+  it("preserves the shape of an existing unselected branch", () => {
+    const result = inspect({
+      selection: { included: true },
+      value: { included: 1, excluded: { deep: 2 } },
+    });
+
+    expect(result.result).toHaveProperty("excluded.deep");
+    expect(result.result.excluded.deep).toBeUndefined();
+  });
+});
