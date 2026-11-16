@@ -189,3 +189,21 @@ describe("selection scope", () => {
     expect(result.result.excluded.deep).toBeUndefined();
   });
 });
+
+describe("dynamic presence rules", () => {
+  it.each(["required", "ensure"])(
+    "preserves getFrom through nested %s functions",
+    (option) => {
+      const dynamicRule = () => (_value, getFrom) =>
+        getFrom("../mode") === "active";
+
+      const result = inspect({
+        [option]: { field: dynamicRule },
+        value: { mode: "active" },
+      });
+
+      expect(result.valid).toBe(false);
+      expect(result.error.pathname).toBe("field");
+    }
+  );
+});

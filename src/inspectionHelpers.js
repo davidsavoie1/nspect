@@ -74,7 +74,8 @@ function interpretPredAnswer(ans) {
 /* `requirable` can be a function that will return a `required` prop
  * when passed in the value and the `getFrom` function. */
 export function expandRequired(requirable, value, getFrom) {
-  if (isFunc(requirable)) return expandRequired(requirable(value, getFrom));
+  if (isFunc(requirable))
+    return expandRequired(requirable(value, getFrom), value, getFrom);
   return requirable;
 }
 
