@@ -1,6 +1,6 @@
 import { and } from "./and.js";
 import { getSpread, setSpread } from "./spreadHelpers.js";
-import { isColl, newColl } from "./util.js";
+import { isColl } from "./util.js";
 
 export function spread(spec, coll = []) {
   if (!isColl(coll))
@@ -9,10 +9,8 @@ export function spread(spec, coll = []) {
     );
 
   const currSpread = getSpread(coll);
-  if (!currSpread) return setSpread(spec, coll);
 
-  /* Since `coll` must be a collection, combine it with an empty collection
-   * of the same type that used to carry the spread spec. */
-  const enhancedSpread = and(coll, setSpread(spec, newColl(coll)));
-  return setSpread(enhancedSpread, coll);
+  const newSpread = and(currSpread, spec);
+
+  return setSpread(newSpread, coll);
 }

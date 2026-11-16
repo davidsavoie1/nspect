@@ -19,6 +19,20 @@ describe("spread", () => {
     expect(result.error.reason).toBe("spread failure");
   });
 
+  it.each([
+    ["object", {}, { bad: 1 }],
+    ["array", [], [1]],
+    ["Map", new Map(), new Map([["bad", 1]])],
+  ])("combines successive spread predicates on a %s", (_, spec, value) => {
+    spread(() => true, spec);
+    spread(() => "second failure", spec);
+
+    const result = inspect({ spec, value });
+
+    expect(result.valid).toBe(false);
+    expect(result.error.reason).toBe("second failure");
+  });
+
   it("supports the legacy '...' entry in a Map spec", () => {
     const result = inspect({
       spec: new Map([["...", () => "spread failure"]]),
@@ -29,5 +43,18 @@ describe("spread", () => {
       error: { reason: "spread failure" },
       valid: false,
     });
+  });
+
+  it("combines a new spread with the legacy '...' entry", () => {
+    const spec = new Map([["...", () => true]]);
+    spread(() => "second failure", spec);
+
+    const result = inspect({
+      spec,
+      value: new Map([["bad", 1]]),
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.error.reason).toBe("second failure");
   });
 });
