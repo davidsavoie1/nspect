@@ -33,6 +33,25 @@ describe("and", () => {
   });
 });
 
+describe("flex", () => {
+  it("preserves getFrom through nested flex specs", () => {
+    const result = inspect({
+      spec: {
+        payload: flex(() =>
+          flex((value, getFrom) =>
+            getFrom("../expected") === value
+              ? () => true
+              : () => "unexpected value"
+          )
+        ),
+      },
+      value: { expected: 2, payload: 2 },
+    });
+
+    expect(result.valid).toBe(true);
+  });
+});
+
 describe("or", () => {
   it("ignores a synchronous error when another alternative succeeds", () => {
     const error = new Error("or failed");

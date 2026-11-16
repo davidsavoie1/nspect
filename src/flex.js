@@ -18,5 +18,5 @@ export function isFlex(spec) {
 
 export function unflex(spec, value, getFrom) {
   if (!isFlex(spec)) return spec;
-  return unflex(spec(value, getFrom), value);
+  return unflex(spec(value, getFrom), value, getFrom);
 }
