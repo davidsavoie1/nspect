@@ -1,7 +1,7 @@
 import { AND } from "./constants";
 import { flex, isFlex, unflex } from "./flex";
 import { isOpt, opt } from "./opt";
-import { failSafeCheck, getPred, setPred } from "./pred";
+import { checkPred, getPred, setPred } from "./pred";
 import { getSpread, setSpread } from "./spreadHelpers";
 import {
   get,
@@ -107,7 +107,7 @@ function createAndPred(preds = []) {
 
   function allPass(value, getFrom, options) {
     return thenAll(
-      fnPreds.map((pred) => failSafeCheck(pred, value, getFrom, options)),
+      fnPreds.map((pred) => checkPred(pred, value, getFrom, options)),
       (results) => {
         const firstInvalidIndex = results.findIndex((res) => res !== true);
         return firstInvalidIndex < 0 ? true : results[firstInvalidIndex];

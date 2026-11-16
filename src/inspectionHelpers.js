@@ -1,7 +1,7 @@
 import equal from "fast-deep-equal/es6";
 import { getFromValue, isColl, isFunc, isPromise, then, typeOf } from "./util";
 import { DEPS, DEPS_SEPARATOR, MISSING_VALUES, VALID } from "./constants";
-import { failSafeCheck } from "./pred";
+import { checkPred } from "./pred";
 import { getMessage } from "./messages";
 
 export function anyDepChanged({ deps, path, prevRootValue, rootValue }) {
@@ -45,14 +45,14 @@ export function createCollTypePred(collType) {
 /* Validate a value against a predicate */
 export function validatePred(value, { getFrom, pred, ...options }) {
   if (!pred) return undefined;
-  return then(failSafeCheck(pred, value, getFrom, options), (res) =>
+  return then(checkPred(pred, value, getFrom, options), (res) =>
     res === true ? undefined : res
   );
 }
 
 export function validatePredSpecma(pred, value, getFrom, options) {
   if (!pred) return interpretPredAnswer(true);
-  const ans = failSafeCheck(pred, value, getFrom, options);
+  const ans = checkPred(pred, value, getFrom, options);
   return interpretPredAnswer(ans);
 }
 

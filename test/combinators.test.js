@@ -19,9 +19,76 @@ describe("and", () => {
       valid: false,
     });
   });
+
+  it("propagates an error thrown by a predicate", () => {
+    const error = new Error("and failed");
+    const spec = and(
+      () => true,
+      () => {
+        throw error;
+      }
+    );
+
+    expect(() => inspect({ spec, value: 1 })).toThrow(error);
+  });
 });
 
 describe("or", () => {
+  it("ignores a synchronous error when another alternative succeeds", () => {
+    const error = new Error("or failed");
+    const spec = or(
+      () => {
+        throw error;
+      },
+      () => true
+    );
+
+    expect(inspect({ spec, value: 1 }).valid).toBe(true);
+  });
+
+  it("propagates a synchronous error when no alternative succeeds", () => {
+    const error = new Error("or failed");
+    const spec = or(
+      () => {
+        throw error;
+      },
+      () => "invalid"
+    );
+
+    expect(() => inspect({ spec, value: 1 })).toThrow(error);
+  });
+
+  it("allows an asynchronous success after another alternative rejects", async () => {
+    const error = new Error("or failed");
+    const result = inspect({
+      spec: or(
+        async () => {
+          await wait(1);
+          throw error;
+        },
+        async () => wait(10, true)
+      ),
+      value: 1,
+    });
+
+    await expect(result).resolves.toMatchObject({ valid: true });
+  });
+
+  it("rejects when an alternative fails and none succeeds", async () => {
+    const error = new Error("or failed");
+    const result = inspect({
+      spec: or(
+        async () => {
+          throw error;
+        },
+        async () => "invalid"
+      ),
+      value: 1,
+    });
+
+    await expect(result).rejects.toBe(error);
+  });
+
   it("returns synchronously when a synchronous alternative succeeds", () => {
     const result = inspect({
       spec: or(

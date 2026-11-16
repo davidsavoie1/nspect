@@ -17,6 +17,15 @@ function expectKeyError(error, { key: expectedKey, path, reason }) {
 }
 
 describe("key", () => {
+  it("propagates an error thrown by a key predicate", () => {
+    const error = new Error("key failed");
+    const spec = keySpec(() => {
+      throw error;
+    }, {});
+
+    expect(() => inspect({ spec, value: { bad: 123 } })).toThrow(error);
+  });
+
   it("validates an object key synchronously", () => {
     const result = inspect({
       spec: keySpec((name) => name === "good" || "invalid key", {}),

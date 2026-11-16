@@ -19,23 +19,11 @@ export function setPred(pred, coll) {
   return coll;
 }
 
-/* Check a value against a predicate.
- * If an error occurs during validation, returns false without throwing. */
-export function failSafeCheck(pred, ...args) {
+/* Check a value against a predicate. A thrown error means that validation
+ * could not be executed and must remain distinct from an invalid reason. */
+export function checkPred(pred, ...args) {
   const defaultReason = pred.name
     ? `failed '${pred.name}'`
     : getMessage("isInvalid");
-  try {
-    return pred(...args) || defaultReason;
-  } catch (err) {
-    /* eslint-disable no-console */
-    if (console && console.error) {
-      console.error(
-        `Nspect: Failed '${pred.name}' pred because of runtime error:`,
-        err.message
-      );
-    }
-    /* eslint-enable no-console */
-    return defaultReason;
-  }
+  return pred(...args) || defaultReason;
 }

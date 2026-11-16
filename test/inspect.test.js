@@ -39,6 +39,27 @@ describe("inspect", () => {
     await expect(result).rejects.toBe(error);
   });
 
+  it("propagates errors thrown by synchronous predicates", () => {
+    const error = new Error("predicate failed");
+
+    expect(() =>
+      inspect({
+        spec: () => {
+          throw error;
+        },
+        value: 1,
+      })
+    ).toThrow(error);
+  });
+
+  it("treats a returned Error as an invalid reason", () => {
+    const reason = new Error("invalid value");
+    const result = inspect({ spec: () => reason, value: 1 });
+
+    expect(result.valid).toBe(false);
+    expect(result.error.reason).toBe(reason);
+  });
+
   it.each([
     ["Object", () => ({ code: "invalid" })],
     ["Array", () => ["invalid"]],

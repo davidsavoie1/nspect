@@ -1,7 +1,7 @@
 import { OR } from "./constants";
 import { isFlex } from "./flex";
 import { inspectSpec } from "./inspect";
-import { failSafeCheck } from "./pred";
+import { checkPred } from "./pred";
 import { explain, tagAsResult } from "./results";
 import { isFunc, isPromise, isSpec, then } from "./util";
 
@@ -12,10 +12,14 @@ export function or(...specs) {
   const usableSpecs = specs.filter(isSpec);
 
   function anyPass(value, getFrom, options) {
-    const results = usableSpecs.map((spec) =>
-      inspectAlternative(spec, value, getFrom, options)
-    );
-    return firstValid(results);
+    const alternatives = usableSpecs.map((spec) => {
+      try {
+        return { result: inspectAlternative(spec, value, getFrom, options) };
+      } catch (error) {
+        return { error };
+      }
+    });
+    return firstValid(alternatives);
   }
 
   /* Attach predicates on the function itself, for reference. */
@@ -27,7 +31,7 @@ function inspectAlternative(spec, value, getFrom, options = {}) {
   /* Preserve the exact predicate arguments when a full structured
    * inspection is unnecessary. Flex specs must first be expanded. */
   if (isFunc(spec) && !isFlex(spec)) {
-    return failSafeCheck(spec, value, getFrom, options);
+    return checkPred(spec, value, getFrom, options);
   }
 
   /* A structured alternative may read dependencies below this node.
@@ -47,10 +51,10 @@ function inspectAlternative(spec, value, getFrom, options = {}) {
   );
 }
 
-function firstValid(results) {
-  const firstSyncValid = results.find((result) => result === true);
-  const pending = results
-    .map((result, index) => ({ index, result }))
+function firstValid(alternatives) {
+  const firstSyncValid = alternatives.find(({ result }) => result === true);
+  const pending = alternatives
+    .map(({ result }, index) => ({ index, result }))
     .filter(({ result }) => isPromise(result));
 
   if (firstSyncValid) {
@@ -60,17 +64,16 @@ function firstValid(results) {
     return true;
   }
 
-  if (pending.length < 1) return firstInvalid(results);
+  if (pending.length < 1) return finalFailure(alternatives);
 
   return new Promise((resolve, reject) => {
-    const settledResults = [...results];
     let remaining = pending.length;
     let settled = false;
 
     pending.forEach(({ index, result }) => {
       Promise.resolve(result).then(
         (resolved) => {
-          settledResults[index] = resolved;
+          alternatives[index] = { result: resolved };
           remaining -= 1;
 
           if (!settled && resolved === true) {
@@ -81,13 +84,16 @@ function firstValid(results) {
 
           if (!settled && remaining < 1) {
             settled = true;
-            resolve(firstInvalid(settledResults));
+            settleFailure(alternatives, resolve, reject);
           }
         },
         (error) => {
-          if (!settled) {
+          alternatives[index] = { error };
+          remaining -= 1;
+
+          if (!settled && remaining < 1) {
             settled = true;
-            reject(error);
+            settleFailure(alternatives, resolve, reject);
           }
         }
       );
@@ -95,6 +101,23 @@ function firstValid(results) {
   });
 }
 
-function firstInvalid(results) {
-  return results.find((result) => result !== true && !isPromise(result));
+function finalFailure(alternatives) {
+  const failed = alternatives.find((alternative) => "error" in alternative);
+  if (failed) throw failed.error;
+
+  return firstInvalid(alternatives);
+}
+
+function settleFailure(alternatives, resolve, reject) {
+  try {
+    resolve(finalFailure(alternatives));
+  } catch (error) {
+    reject(error);
+  }
+}
+
+function firstInvalid(alternatives) {
+  return alternatives.find(
+    ({ result }) => result !== true && !isPromise(result)
+  )?.result;
 }

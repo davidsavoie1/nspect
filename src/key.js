@@ -1,21 +1,18 @@
 import { KEY_REASON } from "./constants";
-import { failSafeCheck } from "./pred";
+import { checkPred } from "./pred";
 import { isFunc, then } from "./util";
 
 /* Create a predicate that will check a value's key
  * instead of the value itself. */
 export function key(keyPred) {
   return function checkKey(value, getFrom, options = {}) {
-    return then(
-      failSafeCheck(keyPred, options.key, getFrom, options),
-      (res) => {
-        if (res === true) return true;
+    return then(checkPred(keyPred, options.key, getFrom, options), (res) => {
+      if (res === true) return true;
 
-        const thunk = () => ({ key: options.key, reason: res });
-        thunk[KEY_REASON] = true;
-        return thunk;
-      }
-    );
+      const thunk = () => ({ key: options.key, reason: res });
+      thunk[KEY_REASON] = true;
+      return thunk;
+    });
   };
 }
 
