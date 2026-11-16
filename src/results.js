@@ -1,5 +1,6 @@
 import { ERRORS, RESULT } from "./constants";
-import { get, getOwn, isColl } from "./util";
+import { isKeyReason } from "./key";
+import { get, isColl } from "./util";
 
 /* Mark a structured inspection result returned through a predicate. */
 export function tagAsResult(result) {
@@ -27,8 +28,8 @@ export function flatMapErrors(listOfEntries, ownResult, ownValue) {
 
     const value = get(key, ownValue);
 
-    /* If `res` is a collection, the error should have been caught in previous errors. */
-    if (isColl(res)) return prevErrors;
+    /* If `value` is a collection, the error should have been caught in previous errors. */
+    if (isColl(value)) return prevErrors;
 
     /* Prepend entry error to previous ones */
     return [
@@ -42,8 +43,7 @@ export function flatMapErrors(listOfEntries, ownResult, ownValue) {
     ];
   });
 
-  const ownError = isColl(ownResult) ? getOwn(ownResult) : ownResult;
-  if (ownError === undefined) return updatedErrors;
+  if (ownResult === undefined) return updatedErrors;
 
   /* Prepend own error to updated entry ones. */
   return [
@@ -58,7 +58,20 @@ export function flatMapErrors(listOfEntries, ownResult, ownValue) {
 }
 
 export function enhanceError(err) {
+  /* Unwrap key validation reason thunk */
+  if (isKeyReason(err.reason)) {
+    const { key, reason } = err.reason();
+
+    return enhanceError({
+      ...err,
+      keyValidation: true,
+      reason,
+      value: key,
+    });
+  }
+
   const { path, reason = "" } = err;
+
   if (path === undefined || typeof reason !== "string") {
     return { ...err, message: reason, pathname: "" };
   }
@@ -76,8 +89,8 @@ export function enhanceError(err) {
   };
 }
 
-export function explain(inspectResult) {
-  const errors = getErrors(inspectResult);
+export function explain(inspectResult, value) {
+  const errors = getErrors(inspectResult, value);
   const error = errors[0];
 
   const ownErrors = errors.filter(({ key }) => key === undefined);
@@ -94,16 +107,15 @@ export function explain(inspectResult) {
     ownInvalid,
     ownValid: !ownInvalid,
     invalid,
-    result: inspectResult,
     valid: !invalid,
   };
 }
 
-function getErrors(inspectResult) {
-  if (!isColl(inspectResult))
+function getErrors(inspectResult, value) {
+  if (!isColl(value))
     return inspectResult === undefined
       ? []
-      : [enhanceError({ reason: inspectResult })];
+      : [enhanceError({ reason: inspectResult, value })];
 
-  return inspectResult[ERRORS] || [];
+  return inspectResult?.[ERRORS] || [];
 }

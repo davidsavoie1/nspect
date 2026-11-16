@@ -43,7 +43,7 @@ function inspectAlternative(spec, value, getFrom, options = {}) {
       stopEarly: true,
       value,
     }),
-    (result) => (explain(result).valid ? true : tagAsResult(result))
+    (result) => (explain(result, value).valid ? true : tagAsResult(result))
   );
 }
 

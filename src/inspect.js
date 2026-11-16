@@ -6,6 +6,7 @@ import {
   isColl,
   isFunc,
   keys,
+  mapColl,
   set,
   then,
   thenAll,
@@ -14,6 +15,7 @@ import {
 import { ERRORS, OWN } from "./constants";
 import { unflex } from "./flex";
 import { isOpt } from "./opt";
+import { unwrapKeyReason } from "./key";
 import { getPred } from "./pred";
 import { getSpread } from "./spreadHelpers";
 import { explain, flatMapErrors, isResult } from "./results";
@@ -44,7 +46,11 @@ export function inspect({
       stopEarly,
       value,
     }),
-    (inspection) => ({ ...explain(inspection), value })
+    (inspection) => ({
+      ...explain(inspection, value),
+      result: unwrapKeyReason(inspection),
+      value,
+    })
   );
 }
 
@@ -171,5 +177,9 @@ function attachOwnRes({ ownRes, res, value }) {
   const errors = flatMapErrors(entries(res), ownRes, value);
   if (errors.length > 0) res[ERRORS] = errors;
 
-  return res;
+  const unwrappedRes = mapColl(unwrapKeyReason, res);
+
+  if (ownRes !== undefined) unwrappedRes[OWN] = unwrapKeyReason(ownRes);
+
+  return unwrappedRes;
 }

@@ -3,7 +3,16 @@ import { flex, isFlex, unflex } from "./flex";
 import { isOpt, opt } from "./opt";
 import { failSafeCheck, getPred, setPred } from "./pred";
 import { getSpread, setSpread } from "./spreadHelpers";
-import { entries, get, isColl, isFunc, set, thenAll, typeOf } from "./util";
+import {
+  get,
+  isColl,
+  isFunc,
+  keys,
+  newColl,
+  set,
+  thenAll,
+  typeOf,
+} from "./util";
 
 /* Combine multiple specs together, merging all the predicate functions
  * in a single one and reducing collections in a single one where each
@@ -68,14 +77,23 @@ function combineCollSpecs(coll1, coll2) {
 
   const combinedSpread = and(getSpread(coll1), getSpread(coll2));
 
-  const combinedCollSpec = entries(coll2).reduce((prev, [key, spec]) => {
-    const prevSpec = get(key, coll1);
-    if (!prevSpec) return set(key, spec, prev);
+  const allKeys = new Set([...keys(coll1), ...keys(coll2)]);
+
+  const combinedCollSpec = Array.from(allKeys).reduce((acc, key) => {
+    const spec1 = get(key, coll1);
+    const spec2 = get(key, coll2);
 
     /* If both collections have a spec for this key,
      * combine them with `and`. */
-    return set(key, and(prevSpec, spec), prev);
-  }, coll1);
+    const spec =
+      spec2 === undefined
+        ? spec1
+        : spec1 === undefined
+          ? spec2
+          : and(spec1, spec2);
+
+    return set(key, spec, acc);
+  }, newColl(coll1));
 
   return setSpread(combinedSpread, combinedCollSpec);
 }

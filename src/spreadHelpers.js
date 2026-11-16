@@ -1,8 +1,9 @@
 import { SPREAD } from "./constants.js";
-import { get } from "./util.js";
+import { get, isColl } from "./util.js";
 
 export function getSpread(coll) {
-  return get(SPREAD, coll) || get("...", coll);
+  if (!isColl(coll)) return undefined;
+  return coll[SPREAD] || get("...", coll);
 }
 
 export function setSpread(spec, coll) {

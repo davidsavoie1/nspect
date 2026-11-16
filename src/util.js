@@ -84,10 +84,11 @@ export const get = polymorph(
 
 export const set = polymorph(
   {
-    array: (index, value, arr) => Object.assign([], arr, { [index]: value }),
     map: (key, value, map) => map.set(key, value),
-    object: (key, value, obj) => Object.assign({}, obj, { [key]: value }),
-    _: (key, value, x) => (x[key] = value),
+    _: (key, value, x) => {
+      x[key] = value;
+      return x;
+    },
   },
   3
 );
@@ -128,6 +129,20 @@ export function mergePaths(...paths) {
     }, [])
     .filter((key) => key !== undefined);
   return path.length > 0 ? path : undefined;
+}
+
+export function mapColl(fn, coll) {
+  const targetColl = newColl(coll);
+
+  for (const [k, v] of entries(coll)) {
+    set(k, fn(v, k, coll), targetColl);
+  }
+
+  for (const symbol of Object.getOwnPropertySymbols(coll)) {
+    targetColl[symbol] = coll[symbol];
+  }
+
+  return targetColl;
 }
 
 export function asKey(key) {
