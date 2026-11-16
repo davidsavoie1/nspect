@@ -206,6 +206,18 @@ describe("dynamic presence rules", () => {
       expect(result.error.pathname).toBe("field");
     }
   );
+
+  it.each(["required", "ensure"])(
+    "rejects an asynchronous %s resolver",
+    (option) => {
+      expect(() =>
+        inspect({
+          [option]: async () => true,
+          value: 1,
+        })
+      ).toThrowError("A presence rule must resolve synchronously");
+    }
+  );
 });
 
 describe("getFrom paths", () => {

@@ -50,6 +50,22 @@ describe("flex", () => {
 
     expect(result.valid).toBe(true);
   });
+
+  it("rejects an asynchronous spec resolver", () => {
+    const spec = flex(async () => () => true);
+
+    expect(() => inspect({ spec, value: 1 })).toThrowError(
+      "A flex spec must resolve synchronously"
+    );
+  });
+
+  it("allows a synchronous resolver to return an asynchronous predicate", async () => {
+    const spec = flex(() => async () => true);
+
+    await expect(inspect({ spec, value: 1 })).resolves.toMatchObject({
+      valid: true,
+    });
+  });
 });
 
 describe("or", () => {

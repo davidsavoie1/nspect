@@ -1,5 +1,5 @@
 import { FLEX } from "./constants";
-import { isFunc } from "./util";
+import { assertSync, isFunc } from "./util";
 
 /* A flex spec definition function is one that returns a normal one
  * based on the value to verify. */
@@ -18,5 +18,9 @@ export function isFlex(spec) {
 
 export function unflex(spec, value, getFrom) {
   if (!isFlex(spec)) return spec;
-  return unflex(spec(value, getFrom), value, getFrom);
+  const nextSpec = assertSync(
+    spec(value, getFrom),
+    "A flex spec must resolve synchronously"
+  );
+  return unflex(nextSpec, value, getFrom);
 }

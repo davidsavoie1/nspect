@@ -1,5 +1,13 @@
 import equal from "fast-deep-equal/es6";
-import { getFromValue, isColl, isFunc, isPromise, then, typeOf } from "./util";
+import {
+  assertSync,
+  getFromValue,
+  isColl,
+  isFunc,
+  isPromise,
+  then,
+  typeOf,
+} from "./util";
 import { DEPS, DEPS_SEPARATOR, MISSING_VALUES, VALID } from "./constants";
 import { checkPred } from "./pred";
 import { getMessage } from "./messages";
@@ -74,8 +82,13 @@ function interpretPredAnswer(ans) {
 /* `requirable` can be a function that will return a `required` prop
  * when passed in the value and the `getFrom` function. */
 export function expandRequired(requirable, value, getFrom) {
-  if (isFunc(requirable))
-    return expandRequired(requirable(value, getFrom), value, getFrom);
+  if (isFunc(requirable)) {
+    const expanded = assertSync(
+      requirable(value, getFrom),
+      "A presence rule must resolve synchronously"
+    );
+    return expandRequired(expanded, value, getFrom);
+  }
   return requirable;
 }
 

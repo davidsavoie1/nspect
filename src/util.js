@@ -14,6 +14,15 @@ export const isNil = (x) => [null, undefined].includes(x);
 export const isNum = isType("number");
 export const isPromise = (x) => x && isFunc(x.then);
 export const isSpec = (x) => isFunc(x) || isColl(x);
+
+export function assertSync(value, message) {
+  if (!isPromise(value)) return value;
+
+  /* Observe a forbidden promise so a rejection does not surface separately
+   * from the synchronous contract error. */
+  Promise.resolve(value).catch(NOOP);
+  throw new TypeError(message);
+}
 export const isString = isType("string");
 
 /* Given a map of implementations keyed from the return values of `typeOf`
