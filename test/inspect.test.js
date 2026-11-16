@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import nspect from "./nspect.js";
 
-const { and, check, conform, inspect, isValid } = nspect;
+const { and, check, conform, inspect, isValid, opt } = nspect;
 
 describe("inspect", () => {
   it("stays synchronous when every predicate is synchronous", () => {
@@ -216,6 +216,37 @@ describe("dynamic presence rules", () => {
           value: 1,
         })
       ).toThrowError("A presence rule must resolve synchronously");
+    }
+  );
+});
+
+describe("optional presence rules", () => {
+  it.each(["required", "ensure"])(
+    "allows an absent optional %s branch",
+    (option) => {
+      const result = inspect({
+        [option]: {
+          address: opt({ street: true }),
+        },
+        value: {},
+      });
+
+      expect(result.valid).toBe(true);
+    }
+  );
+
+  it.each(["required", "ensure"])(
+    "validates the children of a present optional %s branch",
+    (option) => {
+      const result = inspect({
+        [option]: {
+          address: opt({ street: true }),
+        },
+        value: { address: {} },
+      });
+
+      expect(result.valid).toBe(false);
+      expect(result.error.pathname).toBe("address.street");
     }
   );
 });
