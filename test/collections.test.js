@@ -58,3 +58,22 @@ describe("spread", () => {
     expect(result.error.reason).toBe("second failure");
   });
 });
+
+describe("Map keys", () => {
+  it("does not classify an undefined-key entry error as an own error", () => {
+    const result = inspect({
+      spec: new Map([[undefined, () => "invalid entry"]]),
+      value: new Map([[undefined, 123]]),
+    });
+
+    expect(result.error).toMatchObject({
+      key: undefined,
+      path: [undefined],
+      pathname: "[undefined]",
+      reason: "invalid entry",
+      value: 123,
+    });
+    expect(result.ownError).toBeUndefined();
+    expect(result.ownInvalid).toBe(false);
+  });
+});

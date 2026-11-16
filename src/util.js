@@ -14,6 +14,7 @@ export const isNil = (x) => [null, undefined].includes(x);
 export const isNum = isType("number");
 export const isPromise = (x) => x && isFunc(x.then);
 export const isSpec = (x) => isFunc(x) || isColl(x);
+export const isString = isType("string");
 
 /* Given a map of implementations keyed from the return values of `typeOf`
  * and a `posOfColl` argument indicating at which argument position

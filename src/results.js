@@ -1,6 +1,6 @@
 import { ERRORS, RESULT } from "./constants";
 import { isKeyReason } from "./key";
-import { get, isColl } from "./util";
+import { get, isColl, isString } from "./util";
 
 /* Mark a structured inspection result returned through a predicate. */
 export function tagAsResult(result) {
@@ -77,9 +77,10 @@ export function enhanceError(err) {
   }
 
   const pathname = path
-    .map((k, index) =>
-      typeof k === "number" ? `[${k}]` : index === 0 ? k : `.${k}`
-    )
+    .map((k, index) => {
+      if (isString(k)) return index === 0 ? k : `.${k}`;
+      return `[${String(k)}]`;
+    })
     .join("");
 
   return {
@@ -93,7 +94,7 @@ export function explain(inspectResult, value) {
   const errors = getErrors(inspectResult, value);
   const error = errors[0];
 
-  const ownErrors = errors.filter(({ key }) => key === undefined);
+  const ownErrors = errors.filter(({ path }) => !path?.length);
   const ownError = ownErrors[0];
 
   const invalid = errors.length > 0;

@@ -92,6 +92,8 @@ describe("inspect", () => {
     expect(result.valid).toBe(false);
     expect(result.error).toMatchObject({ path: [], value });
     expect(result.error.reason).toBe(reason);
+    expect(result.ownError).toBe(result.error);
+    expect(result.ownInvalid).toBe(true);
   });
 });
 
