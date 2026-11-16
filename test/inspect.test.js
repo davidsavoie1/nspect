@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import nspect from "./nspect.js";
 
-const { and, check, conform, inspect, isValid, opt } = nspect;
+const { and, check, conform, inspect, isValid, nilable, opt } = nspect;
 
 describe("inspect", () => {
   it("stays synchronous when every predicate is synchronous", () => {
@@ -249,6 +249,32 @@ describe("optional presence rules", () => {
       expect(result.error.pathname).toBe("address.street");
     }
   );
+});
+
+describe("nilable specs", () => {
+  const spec = nilable((value) =>
+    typeof value === "string" ? true : "must be a string"
+  );
+
+  it.each([undefined, null, "value"])("accepts %j", (value) => {
+    expect(inspect({ spec, value }).valid).toBe(true);
+  });
+
+  it("still validates a defined non-null value", () => {
+    const result = inspect({ spec, value: 123 });
+
+    expect(result.valid).toBe(false);
+    expect(result.error.reason).toBe("must be a string");
+  });
+
+  it.each([undefined, null])("does not override required for %j", (value) => {
+    expect(inspect({ required: true, spec, value }).valid).toBe(false);
+  });
+
+  it("keeps undefined invalid but accepts null with ensure", () => {
+    expect(inspect({ ensure: true, spec, value: undefined }).valid).toBe(false);
+    expect(inspect({ ensure: true, spec, value: null }).valid).toBe(true);
+  });
 });
 
 describe("getFrom paths", () => {
