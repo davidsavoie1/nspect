@@ -167,12 +167,19 @@ export function getFromValue(relPath, currPath = [], value) {
   const newPath = relPath.split("/").reduce((acc, move) => {
     if ([null, undefined, "", "."].includes(move)) return acc;
 
-    if (move.startsWith("..")) return acc.slice(0, -1);
+    if (move === "..") return acc.slice(0, -1);
 
-    const index = parseInt(move, 10);
-    return [...acc, isNaN(index) ? move : index];
+    return [...acc, parsePathKey(move)];
   }, currPath);
   return getPath(newPath, value);
+}
+
+function parsePathKey(segment) {
+  const number = Number(segment);
+
+  return Number.isFinite(number) && String(number) === segment
+    ? number
+    : segment;
 }
 
 export function getOwn(value) {

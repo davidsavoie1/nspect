@@ -207,3 +207,48 @@ describe("dynamic presence rules", () => {
     }
   );
 });
+
+describe("getFrom paths", () => {
+  it("converts only complete canonical numeric segments", () => {
+    const value = new Map([
+      [1, "number"],
+      ["1", "string"],
+      [1.5, "decimal"],
+      ["01", "leading zero"],
+      ["1abc", "partial number"],
+      ["9007199254740993", "unsafe integer"],
+      ["target", 0],
+    ]);
+    const spec = new Map([
+      [
+        "target",
+        (_value, getFrom) =>
+          (getFrom("../1") === "number" &&
+            getFrom("../1.5") === "decimal" &&
+            getFrom("../01") === "leading zero" &&
+            getFrom("../1abc") === "partial number" &&
+            getFrom("../9007199254740993") === "unsafe integer") ||
+          "incorrect path parsing",
+      ],
+    ]);
+
+    expect(inspect({ spec, value }).valid).toBe(true);
+  });
+
+  it("treats only an exact '..' segment as a parent move", () => {
+    const value = new Map([
+      ["..config", "configuration"],
+      ["target", 0],
+    ]);
+    const spec = new Map([
+      [
+        "target",
+        (_value, getFrom) =>
+          getFrom("../..config") === "configuration" ||
+          "incorrect parent parsing",
+      ],
+    ]);
+
+    expect(inspect({ spec, value }).valid).toBe(true);
+  });
+});
