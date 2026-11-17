@@ -1,6 +1,6 @@
 import { PRED } from "./constants.js";
 import { getMessage } from "./messages.js";
-import { isColl, isFunc } from "./util.js";
+import { isColl, isFunc, then } from "./util.js";
 
 export function getPred(spec) {
   if (isFunc(spec)) return spec;
@@ -25,5 +25,5 @@ export function checkPred(pred, ...args) {
   const defaultReason = pred.name
     ? `failed '${pred.name}'`
     : getMessage("isInvalid");
-  return pred(...args) || defaultReason;
+  return then(pred(...args), (result) => result || defaultReason);
 }

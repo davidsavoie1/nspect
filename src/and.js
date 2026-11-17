@@ -7,10 +7,10 @@ import {
   get,
   isColl,
   isFunc,
+  isPromise,
   keys,
   newColl,
   set,
-  thenAll,
   typeOf,
 } from "./util";
 
@@ -99,23 +99,98 @@ function combineCollSpecs(coll1, coll2) {
 }
 
 function createAndPred(preds = []) {
-  const fnPreds = preds.filter(isFunc);
+  const fnPreds = preds.filter(isFunc).flatMap(flattenAndPred);
   if (fnPreds.length < 1) return undefined;
 
   /* If only a single function pred, return it. */
   if (fnPreds.length === 1) return fnPreds[0];
 
   function allPass(value, getFrom, options) {
-    return thenAll(
-      fnPreds.map((pred) => checkPred(pred, value, getFrom, options)),
-      (results) => {
-        const firstInvalidIndex = results.findIndex((res) => res !== true);
-        return firstInvalidIndex < 0 ? true : results[firstInvalidIndex];
+    const attempts = fnPreds.map((pred) => {
+      try {
+        return { result: checkPred(pred, value, getFrom, options) };
+      } catch (error) {
+        return { error };
       }
-    );
+    });
+
+    return firstInvalid(attempts);
   }
 
   /* Attach predicates on the function itself, for reference. */
   allPass[AND] = fnPreds;
   return allPass;
+}
+
+function flattenAndPred(pred) {
+  const nestedPreds = pred[AND];
+  return nestedPreds ? nestedPreds.flatMap(flattenAndPred) : [pred];
+}
+
+function firstInvalid(attempts) {
+  const syncInvalid = attempts.find(
+    ({ result }) =>
+      result !== undefined && result !== true && !isPromise(result)
+  );
+  const pending = attempts
+    .map(({ result }, index) => ({ index, result }))
+    .filter(({ result }) => isPromise(result));
+
+  if (syncInvalid) {
+    observePending(pending);
+    return syncInvalid.result;
+  }
+
+  const errors = attempts
+    .filter((attempt) => "error" in attempt)
+    .map(({ error }) => error);
+
+  if (pending.length < 1) {
+    if (errors.length > 0) throw errors[0];
+    return true;
+  }
+
+  return new Promise((resolve, reject) => {
+    let remaining = pending.length;
+    let settled = false;
+
+    pending.forEach(({ index, result }) => {
+      Promise.resolve(result).then(
+        (resolved) => {
+          attempts[index] = { result: resolved };
+          remaining -= 1;
+
+          if (!settled && resolved !== true) {
+            settled = true;
+            resolve(resolved);
+            return;
+          }
+
+          if (!settled && remaining < 1) {
+            settled = true;
+            settleAllValid(errors, resolve, reject);
+          }
+        },
+        (error) => {
+          attempts[index] = { error };
+          errors.push(error);
+          remaining -= 1;
+
+          if (!settled && remaining < 1) {
+            settled = true;
+            settleAllValid(errors, resolve, reject);
+          }
+        }
+      );
+    });
+  });
+}
+
+function observePending(pending) {
+  pending.forEach(({ result }) => Promise.resolve(result).catch(() => {}));
+}
+
+function settleAllValid(errors, resolve, reject) {
+  if (errors.length > 0) reject(errors[0]);
+  else resolve(true);
 }

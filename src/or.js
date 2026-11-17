@@ -9,7 +9,7 @@ import { isFunc, isPromise, isSpec, then } from "./util";
  * concurrently, return `true` as soon as one is valid or preserve the first
  * invalid result when every alternative fails. */
 export function or(...specs) {
-  const usableSpecs = specs.filter(isSpec);
+  const usableSpecs = specs.filter(isSpec).flatMap(flattenOrSpec);
 
   function anyPass(value, getFrom, options) {
     const alternatives = usableSpecs.map((spec) => {
@@ -25,6 +25,11 @@ export function or(...specs) {
   /* Attach predicates on the function itself, for reference. */
   anyPass[OR] = usableSpecs;
   return anyPass;
+}
+
+function flattenOrSpec(spec) {
+  const nestedSpecs = spec[OR];
+  return nestedSpecs ? nestedSpecs.flatMap(flattenOrSpec) : [spec];
 }
 
 function inspectAlternative(spec, value, getFrom, options = {}) {
@@ -105,7 +110,9 @@ function finalFailure(alternatives) {
   const failed = alternatives.find((alternative) => "error" in alternative);
   if (failed) throw failed.error;
 
-  return firstInvalid(alternatives);
+  return alternatives.find(
+    ({ result }) => result !== true && !isPromise(result)
+  )?.result;
 }
 
 function settleFailure(alternatives, resolve, reject) {
@@ -114,10 +121,4 @@ function settleFailure(alternatives, resolve, reject) {
   } catch (error) {
     reject(error);
   }
-}
-
-function firstInvalid(alternatives) {
-  return alternatives.find(
-    ({ result }) => result !== true && !isPromise(result)
-  )?.result;
 }

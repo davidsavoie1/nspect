@@ -7,15 +7,97 @@ const { and, flex, inspect, or } = nspect;
 const wait = (milliseconds, value) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds, value));
 
+const getTaggedItems = (combinator, description) => {
+  const symbol = Object.getOwnPropertySymbols(combinator).find(
+    (candidate) => candidate.description === description
+  );
+  return combinator[symbol];
+};
+
 describe("and", () => {
-  it("returns the first invalid reason in declaration order", async () => {
+  it("flattens nested and predicates without mutating the inner combinator", () => {
+    const pred1 = () => true;
+    const pred2 = () => true;
+    const pred3 = () => true;
+    const pred4 = () => true;
+    const inner = and(pred2, and(pred3, pred4));
+    const innerPreds = getTaggedItems(inner, "AND");
+    const outer = and(pred1, inner);
+
+    expect(getTaggedItems(outer, "AND")).toEqual([pred1, pred2, pred3, pred4]);
+    expect(getTaggedItems(inner, "AND")).toBe(innerPreds);
+    expect(innerPreds).toEqual([pred2, pred3, pred4]);
+  });
+
+  it("returns the first asynchronously observed invalid reason", async () => {
     const spec = and(
       async () => wait(10, "first"),
       async () => wait(1, "second")
     );
 
     await expect(inspect({ spec, value: 1 })).resolves.toMatchObject({
-      error: { reason: "first" },
+      error: { reason: "second" },
+      valid: false,
+    });
+  });
+
+  it("uses declaration order for synchronous invalid reasons", () => {
+    const result = inspect({
+      spec: and(
+        () => "first",
+        () => "second"
+      ),
+      value: 1,
+    });
+
+    expect(result.error.reason).toBe("first");
+  });
+
+  it("does not await later predicates after an asynchronous invalidity", async () => {
+    let resolveSlow;
+    const slow = new Promise((resolve) => {
+      resolveSlow = resolve;
+    });
+    const result = inspect({
+      spec: and(
+        async () => "invalid",
+        () => slow
+      ),
+      value: 1,
+    });
+
+    const settled = await Promise.race([result, wait(50, "timeout")]);
+    expect(settled).toMatchObject({
+      error: { reason: "invalid" },
+      valid: false,
+    });
+    resolveSlow(true);
+  });
+
+  it("ignores predicate errors when another predicate is invalid", async () => {
+    const error = new Error("and failed");
+    const syncResult = inspect({
+      spec: and(
+        () => "invalid",
+        () => {
+          throw error;
+        }
+      ),
+      value: 1,
+    });
+    const asyncResult = inspect({
+      spec: and(
+        async () => {
+          throw error;
+        },
+        async () => wait(1, "invalid")
+      ),
+      value: 1,
+    });
+
+    expect(syncResult.error.reason).toBe("invalid");
+    await expect(asyncResult).resolves.toMatchObject({
+      error: { reason: "invalid" },
       valid: false,
     });
   });
@@ -69,6 +151,38 @@ describe("flex", () => {
 });
 
 describe("or", () => {
+  it("flattens nested or specs without mutating the inner combinator", () => {
+    const spec1 = () => "first";
+    const spec2 = () => "second";
+    const spec3 = { type: () => "third" };
+    const spec4 = { type: () => "fourth" };
+    const inner = or(spec2, or(spec3, spec4));
+    const innerSpecs = getTaggedItems(inner, "OR");
+    const outer = or(spec1, inner);
+
+    expect(getTaggedItems(outer, "OR")).toEqual([spec1, spec2, spec3, spec4]);
+    expect(getTaggedItems(inner, "OR")).toBe(innerSpecs);
+    expect(innerSpecs).toEqual([spec2, spec3, spec4]);
+  });
+
+  it("does not flatten or through and", () => {
+    const pred1 = () => true;
+    const pred2 = () => true;
+    const nestedOr = or(pred1, pred2);
+    const combinedAnd = and(() => true, nestedOr);
+
+    expect(getTaggedItems(combinedAnd, "AND")).toContain(nestedOr);
+  });
+
+  it("does not flatten and through or", () => {
+    const pred1 = () => true;
+    const pred2 = () => true;
+    const nestedAnd = and(pred1, pred2);
+    const combinedOr = or(() => "invalid", nestedAnd);
+
+    expect(getTaggedItems(combinedOr, "OR")).toContain(nestedAnd);
+  });
+
   it("ignores a synchronous error when another alternative succeeds", () => {
     const error = new Error("or failed");
     const spec = or(
@@ -149,7 +263,7 @@ describe("or", () => {
     await expect(result).resolves.toMatchObject({ valid: true });
   });
 
-  it("preserves the first invalid alternative in declaration order", async () => {
+  it("preserves declaration order when every alternative is invalid", async () => {
     const result = inspect({
       spec: or(
         async () => wait(10, "first"),
@@ -162,6 +276,26 @@ describe("or", () => {
       error: { reason: "first" },
       valid: false,
     });
+  });
+
+  it("preserves declaration order when every alternative throws", async () => {
+    const first = new Error("first");
+    const second = new Error("second");
+    const result = inspect({
+      spec: or(
+        async () => {
+          await wait(10);
+          throw first;
+        },
+        async () => {
+          await wait(1);
+          throw second;
+        }
+      ),
+      value: 1,
+    });
+
+    await expect(result).rejects.toBe(first);
   });
 
   it("supports structured alternatives and preserves their error path", () => {

@@ -27,6 +27,15 @@ describe("inspect", () => {
     });
   });
 
+  it("normalizes a falsy asynchronous answer like a synchronous one", async () => {
+    const result = inspect({ spec: async () => false, value: 1 });
+
+    await expect(result).resolves.toMatchObject({
+      error: { reason: expect.any(String) },
+      valid: false,
+    });
+  });
+
   it("propagates rejected asynchronous predicates", async () => {
     const error = new Error("service unavailable");
     const result = inspect({
