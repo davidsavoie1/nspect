@@ -10,7 +10,7 @@ export function spread(spec, coll = []) {
 
   const currSpread = getSpread(coll);
 
-  const newSpread = and(currSpread, spec);
+  const newSpread = currSpread ? and(currSpread, spec) : spec;
 
   return setSpread(newSpread, coll);
 }

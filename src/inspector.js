@@ -123,9 +123,7 @@ export function inspector({
         ),
         (res) => {
           if (submit && explain(res, newValue).valid) {
-            const valueToSubmit = selection
-              ? select(selection, newValue)
-              : newValue;
+            const valueToSubmit = select(selection, newValue);
 
             return submit(valueToSubmit, this);
           }
