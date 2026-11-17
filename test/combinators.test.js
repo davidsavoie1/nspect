@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import nspect from "./nspect.js";
 
-const { and, flex, inspect, or } = nspect;
+const { and, flex, inspect, isOpt, opt, or } = nspect;
 
 const wait = (milliseconds, value) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds, value));
@@ -112,6 +112,78 @@ describe("and", () => {
     );
 
     expect(() => inspect({ spec, value: 1 })).toThrow(error);
+  });
+
+  it.each([
+    [
+      "Object",
+      { first: () => true },
+      { second: () => true },
+      { first: 1, second: 2 },
+    ],
+    ["Array", [() => true], [undefined, () => true], [1, 2]],
+    [
+      "Map",
+      new Map([["first", () => true]]),
+      new Map([["second", () => true]]),
+      new Map([
+        ["first", 1],
+        ["second", 2],
+      ]),
+    ],
+  ])("merges disjoint %s specs", (_, first, second, value) => {
+    expect(inspect({ spec: and(first, second), value }).valid).toBe(true);
+  });
+
+  it.each([
+    [
+      "Object",
+      (first, second) => [{ field: first }, { field: second }],
+      { field: 1 },
+    ],
+    ["Array", (first, second) => [[first], [second]], [1]],
+    [
+      "Map",
+      (first, second) => [
+        new Map([["field", first]]),
+        new Map([["field", second]]),
+      ],
+      new Map([["field", 1]]),
+    ],
+  ])("combines predicates sharing a %s key", (_, createSpecs, value) => {
+    const specs = createSpecs(
+      () => "first failure",
+      () => "second failure"
+    );
+    const result = inspect({ spec: and(...specs), value });
+
+    expect(result.valid).toBe(false);
+    expect(result.error.reason).toBe("first failure");
+  });
+
+  it("preserves optionality only when every collection is optional", () => {
+    const allOptional = and(opt({ first: true }), opt({ second: true }));
+    const partiallyOptional = and(opt({ first: true }), { second: true });
+
+    expect(isOpt(allOptional)).toBe(true);
+    expect(isOpt(partiallyOptional)).toBe(false);
+  });
+
+  it("rejects collections of different types", () => {
+    expect(() => and({ field: () => true }, [() => true])).toThrowError(
+      "Collection specs to combine must be of the same type"
+    );
+  });
+
+  it("does not mutate the string-keyed shape of source specs", () => {
+    const first = { first: () => true };
+    const second = { second: () => true };
+    const combined = and(first, second);
+
+    expect(Object.keys(first)).toEqual(["first"]);
+    expect(Object.keys(second)).toEqual(["second"]);
+    expect(combined).not.toBe(first);
+    expect(combined).not.toBe(second);
   });
 });
 
