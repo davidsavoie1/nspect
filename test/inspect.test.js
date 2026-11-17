@@ -73,12 +73,15 @@ describe("inspect", () => {
     ["Object", () => ({ code: "invalid" })],
     ["Array", () => ["invalid"]],
     ["Map", () => new Map([["code", "invalid"]])],
+    ["Error", () => new Error("invalid")],
   ])("accepts an %s as an invalid reason", (_, createReason) => {
     const rootReason = createReason();
     const root = inspect({ spec: () => rootReason, value: "value" });
 
     expect(root.valid).toBe(false);
     expect(root.error.reason).toBe(rootReason);
+    expect(root.error.message).toBe(rootReason);
+    expect(root.error.pathname).toBe("");
 
     const childReason = createReason();
     const child = inspect({
@@ -88,6 +91,8 @@ describe("inspect", () => {
 
     expect(child.valid).toBe(false);
     expect(child.error.reason).toBe(childReason);
+    expect(child.error.message).toBe(childReason);
+    expect(child.error.pathname).toBe("field");
   });
 
   it("accepts a collection as the own invalid reason of a collection", () => {

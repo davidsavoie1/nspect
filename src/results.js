@@ -72,20 +72,16 @@ export function enhanceError(err) {
 
   const { path, reason = "" } = err;
 
-  if (path === undefined || typeof reason !== "string") {
-    return { ...err, message: reason, pathname: "" };
-  }
+  const pathname = pathToPathname(path);
 
-  const pathname = path
-    .map((k, index) => {
-      if (isString(k)) return index === 0 ? k : `.${k}`;
-      return `[${String(k)}]`;
-    })
-    .join("");
+  const message =
+    typeof reason === "string"
+      ? [pathname, reason].filter((x) => x).join(" ")
+      : reason;
 
   return {
     ...err,
-    message: [pathname, reason].filter((x) => x).join(" "),
+    message,
     pathname,
   };
 }
@@ -119,4 +115,13 @@ function getErrors(inspectResult, value) {
       : [enhanceError({ reason: inspectResult, value })];
 
   return inspectResult?.[ERRORS] || [];
+}
+
+function pathToPathname(path) {
+  return (path || [])
+    .map((k, index) => {
+      if (isString(k)) return index === 0 ? k : `.${k}`;
+      return `[${String(k)}]`;
+    })
+    .join("");
 }
