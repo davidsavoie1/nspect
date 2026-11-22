@@ -1,5 +1,5 @@
-import { ERRORS, RESULT } from "./constants";
-import { isKeyReason } from "./key";
+import { ERRORS, EXPLAINED, RESULT } from "./constants";
+import { isKeyReason, unwrapKeyReason } from "./key";
 import { get, isColl, isString } from "./util";
 
 /* Mark a structured inspection result returned through a predicate. */
@@ -87,16 +87,21 @@ export function enhanceError(err) {
 }
 
 export function explain(inspectResult, value) {
+  if (inspectResult?.EXPLAINED) return inspectResult;
+
   const errors = getErrors(inspectResult, value);
   const error = errors[0];
 
   const ownErrors = errors.filter(({ path }) => !path?.length);
   const ownError = ownErrors[0];
 
+  const reasons = ownErrors.map((e) => e.reason);
+
   const invalid = errors.length > 0;
   const ownInvalid = ownErrors.length > 0;
 
   return {
+    [EXPLAINED]: true,
     error,
     errors,
     ownError,
@@ -104,11 +109,20 @@ export function explain(inspectResult, value) {
     ownInvalid,
     ownValid: !ownInvalid,
     invalid,
+    reason: reasons[0],
+    reasons,
+    result: unwrapKeyReason(inspectResult),
     valid: !invalid,
+    value,
   };
 }
 
-function getErrors(inspectResult, value) {
+export function isInspectionValid(inspectResult, value) {
+  const errors = getErrors(inspectResult, value);
+  return !errors.length;
+}
+
+export function getErrors(inspectResult, value) {
   if (!isColl(value))
     return inspectResult === undefined
       ? []

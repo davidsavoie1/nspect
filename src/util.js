@@ -160,16 +160,6 @@ export function asKey(key) {
   return JSON.stringify(key);
 }
 
-export const normalizePath = (x) => {
-  return Array.isArray(x)
-    ? x
-    : typeof x === "string"
-      ? x.split(".")
-      : typeof x === "number"
-        ? [x]
-        : null;
-};
-
 /* Given a value and a current path, return the sub value
  * at a path relative to current one. */
 export function getFromValue(relPath, currPath = [], value) {

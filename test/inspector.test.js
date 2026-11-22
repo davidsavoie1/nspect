@@ -2,7 +2,15 @@ import { describe, expect, it, vi } from "vitest";
 
 import nspect from "./nspect.js";
 
-const { explain, nspector, or } = nspect;
+const { nspector, or } = nspect;
+
+function observeRoot(inspector) {
+  let createCursor;
+  inspector.subscribe((published) => {
+    createCursor = published;
+  });
+  return () => createCursor();
+}
 
 describe("nspector", () => {
   it.each([undefined, true, 1])(
@@ -14,7 +22,9 @@ describe("nspector", () => {
         spec: { field: () => "invalid" },
       });
 
-      expect(explain(inspector.inspect(value), value).valid).toBe(false);
+      const root = observeRoot(inspector);
+      inspector.inspect(value);
+      expect(root().valid).toBe(false);
     }
   );
 
@@ -27,7 +37,9 @@ describe("nspector", () => {
         spec: { field: () => "invalid" },
       });
 
-      expect(explain(inspector.inspect(value), value).valid).toBe(true);
+      const root = observeRoot(inspector);
+      inspector.inspect(value);
+      expect(root().valid).toBe(true);
     }
   );
 
@@ -38,7 +50,9 @@ describe("nspector", () => {
       spec: { field: () => "invalid" },
     });
 
-    expect(explain(inspector.inspect(value), value).valid).toBe(true);
+    const root = observeRoot(inspector);
+    inspector.inspect(value);
+    expect(root().valid).toBe(true);
   });
 
   it("projects changed and submitted values through an empty root selection", () => {
@@ -64,22 +78,20 @@ describe("nspector", () => {
     });
 
     const validValue = { expected: 2, payload: { amount: 2 } };
-    expect(explain(await inspector.inspect(validValue), validValue).valid).toBe(
-      true
-    );
+    const root = observeRoot(inspector);
+    await inspector.inspect(validValue);
+    expect(root().valid).toBe(true);
 
     const invalidValue = { expected: 3, payload: { amount: 2 } };
-    const invalid = explain(
-      await inspector.inspect(invalidValue),
-      invalidValue
-    );
-    expect(invalid).toMatchObject({
-      error: { pathname: "payload.amount", reason: "wrong amount" },
-      valid: false,
+    await inspector.inspect(invalidValue);
+    const invalid = root();
+    expect(invalid.valid).toBe(false);
+    expect(invalid.error).toMatchObject({
+      pathname: "payload.amount",
+      reason: "wrong amount",
     });
 
-    expect(explain(await inspector.inspect(validValue), validValue).valid).toBe(
-      true
-    );
+    await inspector.inspect(validValue);
+    expect(root().valid).toBe(true);
   });
 });

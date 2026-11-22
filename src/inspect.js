@@ -46,11 +46,7 @@ export function inspect({
       stopEarly,
       value,
     }),
-    (inspection) => ({
-      ...explain(inspection, value),
-      result: unwrapKeyReason(inspection),
-      value,
-    })
+    (inspectResult) => explain(inspectResult, value)
   );
 }
 

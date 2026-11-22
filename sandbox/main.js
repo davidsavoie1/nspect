@@ -9,6 +9,7 @@ setMessages({
 
 // import "./src/experiment";
 
-import App from "./src/AppSvelteSpecma.svelte";
+import App from "./src/App.svelte";
+import { mount } from "svelte";
 
-new App({ target: document.getElementById("app") });
+mount(App, { target: document.getElementById("app") })

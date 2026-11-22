@@ -1,6 +1,7 @@
 export const AND = Symbol("AND");
 export const DEPS = Symbol("DEPS");
 export const ERRORS = Symbol("ERRORS");
+export const EXPLAINED = Symbol("EXPLAINED");
 export const FLEX = Symbol("FLEX");
 export const KEY_REASON = Symbol("KEY_REASON");
 export const OWN = Symbol("OWN");

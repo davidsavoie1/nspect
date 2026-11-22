@@ -18,7 +18,7 @@ import { unflex } from "./flex";
 import { isOpt } from "./opt";
 import { getPred } from "./pred";
 import { getSpread } from "./spreadHelpers";
-import { flatMapErrors, isResult } from "./results";
+import { flatMapErrors, isResult, tagAsResult } from "./results";
 import {
   anyDepChanged,
   combineSyncPreds,
@@ -79,10 +79,12 @@ export function inspectionReducer(
 
   /* Create a predicate function that will check synchronously all "meta" data,
    * such as presence, requirement or collection type. */
-  const checkMeta = combineSyncPreds(
-    isRequired && hasValue,
-    mustEnsure && isPresent,
-    createCollTypePred(collType)
+  const checkMeta = tagAsResult(
+    combineSyncPreds(
+      isRequired && hasValue,
+      mustEnsure && isPresent,
+      createCollTypePred(collType)
+    )
   );
 
   const ownPred = getPred(_spec);
@@ -260,7 +262,13 @@ export function inspectionReducer(
           /* A structured result returned by a combinator already represents
            * the complete result for this node. */
           if (isResult(ownRes)) {
-            return { active, changed, deps, res: ownRes, value };
+            return {
+              active,
+              changed,
+              deps,
+              res: ownRes,
+              value,
+            };
           }
 
           if (ownRes !== undefined) res[OWN] = ownRes;
@@ -268,7 +276,13 @@ export function inspectionReducer(
           const errors = flatMapErrors(entries(res), ownRes, value);
           if (errors.length > 0) res[ERRORS] = errors;
 
-          return { active, changed, deps, res, value };
+          return {
+            active,
+            changed,
+            deps,
+            res,
+            value,
+          };
         }
       );
     }

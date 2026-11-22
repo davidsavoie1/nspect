@@ -2,7 +2,7 @@ import { OR } from "./constants";
 import { isFlex } from "./flex";
 import { inspectSpec } from "./inspect";
 import { checkPred } from "./pred";
-import { explain, tagAsResult } from "./results";
+import { isInspectionValid, tagAsResult } from "./results";
 import { isFunc, isPromise, isSpec, then } from "./util";
 
 /* Combine multiple specs into a single predicate. Evaluate all alternatives
@@ -52,7 +52,7 @@ function inspectAlternative(spec, value, getFrom, options = {}) {
       stopEarly: true,
       value,
     }),
-    (result) => (explain(result, value).valid ? true : tagAsResult(result))
+    (result) => (isInspectionValid(result, value) ? true : tagAsResult(result))
   );
 }
 

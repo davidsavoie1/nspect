@@ -2,7 +2,16 @@ import equal from "fast-deep-equal/es6";
 import { inspectionReducer } from "./inspectionReducer";
 import { explain } from "./results";
 import { select } from "./select";
-import { collFromKey, isColl, normalizePath, setPath, then } from "./util";
+import {
+  collFromKey,
+  get,
+  isArr,
+  isColl,
+  isFunc,
+  isString,
+  setPath,
+  then,
+} from "./util";
 
 export function inspector({
   latent = false, // Inactive at first, waiting for activation or first submit?
@@ -10,11 +19,15 @@ export function inspector({
   required,
   selection,
   spec,
-  submit, // (value) Function to call withh value after a successful inspection
-  to, // (inpsectResult) Function to handle inspect result
+  //
+  onSubmitPrevented, // (cursor, inspector) Function to call when submit inspection failed
+  submit, // (value, inspector) Function to call after a successful inspection
 }) {
-  let active = !latent,
-    state = {};
+  const subscribers = new Map();
+
+  let active = !latent;
+  let state = {};
+  let publishedCursor = createCursor(state);
 
   const baseArgs = {
     ensure: select(selection, ensure),
@@ -23,15 +36,15 @@ export function inspector({
     spec: select(selection, spec),
   };
 
-  let promiseId;
+  let revision = 0;
 
   function inspect(getPrevValue, getNextValue) {
     /* Ensure the last inspection promise has resolved before inspecting. */
     const prevValue = getPrevValue();
     const nextValue = getNextValue();
 
-    const now = Date.now();
-    promiseId = now;
+    const newRevision = revision + 1;
+    revision = newRevision;
 
     return then(
       inspectionReducer({ ...state, value: prevValue }, nextValue, {
@@ -41,18 +54,31 @@ export function inspector({
         active,
       }),
       (reduced) => {
-        /* If the promiseId has changed, another validation
+        /* If the revision has changed, another validation
          * has been requested, so the current result should
          * be invalidated. */
-        if (promiseId !== now) return;
+        if (revision !== newRevision) {
+          return createCursor({ ...reduced, expired: true });
+        }
 
         state = reduced;
-
-        if (to) to(state.res);
-
-        return state.res;
+        return publish();
       }
     );
+  }
+
+  function publish() {
+    /* Create a new root cursor */
+    const rootCursor = createCursor(state);
+
+    /* Save current root cursor so it can be subscribed to */
+    publishedCursor = rootCursor;
+
+    for (const sub of subscribers.values()) {
+      sub(rootCursor);
+    }
+
+    return rootCursor;
   }
 
   return {
@@ -64,14 +90,26 @@ export function inspector({
       return state;
     },
 
-    activate(pathOrBool) {
-      if (active !== true) {
-        const path = normalizePath(pathOrBool);
-        if (!path) active = !!pathOrBool;
+    activate(newActive) {
+      if (active === newActive) return;
 
-        const activeColl = isColl(active) ? active : collFromKey(path[0]);
-        active = setPath(path, true, activeColl);
-      }
+      active = !newActive;
+
+      const currValue = state.value;
+
+      return inspect(
+        () => currValue,
+        () => state.value
+      );
+    },
+
+    activatePath(path, newActive = true) {
+      const normalizedPath = normalizePaths(path);
+
+      const activeColl = isColl(active)
+        ? active
+        : collFromKey(normalizedPath[0]);
+      active = setPath(normalizedPath, newActive, activeColl);
 
       const currValue = state.value;
 
@@ -85,9 +123,7 @@ export function inspector({
       return !equal(select(selection, initialValue), select(selection, value));
     },
 
-    explain,
-
-    inspect(newValue) {
+    inspect(newValue = state.value) {
       return inspect(
         () => state.value,
         () => newValue
@@ -113,7 +149,24 @@ export function inspector({
       );
     },
 
+    subscribe(sub) {
+      const subscriberId = Symbol();
+      subscribers.set(subscriberId, sub);
+
+      function unsubscribe() {
+        subscribers.delete(subscriberId);
+      }
+
+      sub(publishedCursor);
+
+      return unsubscribe;
+    },
+
     submit(newValue) {
+      if (!isFunc(submit)) {
+        throw new Error("Inspector didn't receive a 'submit' callback");
+      }
+
       active = true;
 
       return then(
@@ -121,14 +174,59 @@ export function inspector({
           () => state.value,
           () => newValue
         ),
-        (res) => {
-          if (submit && explain(res, newValue).valid) {
+        (cursor) => {
+          if (cursor.valid && !cursor.expired) {
             const valueToSubmit = select(selection, newValue);
 
             return submit(valueToSubmit, this);
+          } else {
+            onSubmitPrevented?.(cursor, this);
           }
         }
       );
     },
   };
+}
+
+function createCursor(state, ...path) {
+  const normalizedPath = normalizePaths(path);
+
+  function cursor(...subPath) {
+    return createCursor(state, ...normalizedPath, ...subPath);
+  }
+
+  const forPath = interpretPath(state, normalizedPath);
+
+  attachProperties(cursor, forPath);
+
+  if (state.expired) {
+    cursor.expired = true;
+  }
+
+  return cursor;
+}
+
+function interpretPath(state, path = []) {
+  let res = state.res;
+  let value = state.value;
+
+  for (const key of path) {
+    if (!isColl(value)) return explain(undefined, undefined);
+
+    value = get(key, value);
+    res = get(key, res);
+  }
+
+  return explain(res, value);
+}
+
+function normalizePaths(path) {
+  if (isArr(path)) return path.flatMap(normalizePaths);
+  if (isString(path)) return path.split(".");
+  return path;
+}
+
+/* Mutate `target` by attaching provided properties. */
+function attachProperties(target, properties = {}) {
+  Object.entries(properties).forEach(([k, v]) => (target[k] = v));
 }
