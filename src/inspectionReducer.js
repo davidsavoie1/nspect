@@ -16,7 +16,11 @@ import {
 import { DEPS, DEPS_SEPARATOR, ERRORS, OWN } from "./constants";
 import { unflex } from "./flex";
 import { getPred } from "./pred";
-import { createRequiredPred, expandRequired, isRequired } from "./required";
+import {
+  createRequiredPred,
+  expandRequired,
+  hasRequiredRule,
+} from "./required";
 import { flatMapErrors, isResult, tagAsResult } from "./results";
 import { getSpread } from "./spreadHelpers";
 import {
@@ -65,7 +69,7 @@ export function inspectionReducer(
   const invalidated = activated || depChanged;
 
   const shouldValidate =
-    !!selection && (isRequired(required) || nextValue !== undefined);
+    !!selection && (hasRequiredRule(required) || nextValue !== undefined);
 
   const firstColl = [spec, required, selection].find(isColl);
   const collType = firstColl && typeOf(firstColl);

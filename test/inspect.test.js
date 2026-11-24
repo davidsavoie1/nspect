@@ -13,6 +13,8 @@ const {
   isValid,
   nilable,
   opt,
+  satisfiesRequired,
+  spread,
 } = nspect;
 
 describe("inspect", () => {
@@ -363,6 +365,77 @@ describe("required values", () => {
     expect(
       inspect({ required: { field: rule }, value: { field: value } }).valid
     ).toBe(valid);
+  });
+
+  it.each([
+    [true, undefined, false],
+    [true, null, false],
+    [true, "", false],
+    [true, 0, true],
+    [ALLOW_NULL, null, true],
+    [ALLOW_EMPTY, "", true],
+    [DEFINED, undefined, false],
+    [DEFINED, null, true],
+    [false, undefined, true],
+  ])("checks required %s with %j directly", (required, value, valid) => {
+    expect(satisfiesRequired({ required, value })).toBe(valid);
+  });
+
+  it("descends through nested required and value structures", () => {
+    expect(
+      satisfiesRequired({
+        path: ["address", "street"],
+        required: { address: { street: true } },
+        value: { address: {} },
+      })
+    ).toBe(false);
+  });
+
+  it("preserves key types while descending", () => {
+    const key = { id: 1 };
+    const required = new Map([[key, new Map([[0, true]])]]);
+    const value = new Map([[key, new Map()]]);
+
+    expect(satisfiesRequired({ path: [key, 0], required, value })).toBe(false);
+  });
+
+  it("expands dynamic required rules at each level with relative getFrom", () => {
+    const required = (_value, getFrom) => ({
+      field: (_field, fieldGetFrom) =>
+        getFrom("./enabled") && fieldGetFrom("../mode") === "active",
+    });
+    const value = { enabled: true, mode: "active" };
+
+    expect(satisfiesRequired({ path: ["field"], required, value })).toBe(false);
+  });
+
+  it("uses spread required rules while descending", () => {
+    expect(
+      satisfiesRequired({
+        path: ["field"],
+        required: spread(true, {}),
+        value: {},
+      })
+    ).toBe(false);
+  });
+
+  it("allows descendants of an absent optional required branch", () => {
+    const required = { address: opt({ street: true }) };
+
+    expect(
+      satisfiesRequired({
+        path: ["address", "street"],
+        required,
+        value: {},
+      })
+    ).toBe(true);
+    expect(
+      satisfiesRequired({
+        path: ["address", "street"],
+        required,
+        value: { address: {} },
+      })
+    ).toBe(false);
   });
 });
 

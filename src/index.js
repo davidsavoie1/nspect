@@ -12,7 +12,12 @@ export { getMessage, getMessages, setMessages } from "./messages";
 export { isOpt, nilable, opt } from "./opt";
 export { or } from "./or";
 export { getPred } from "./pred";
-export { ALLOW_EMPTY, DEFINED, ALLOW_NULL } from "./required";
+export {
+  ALLOW_EMPTY,
+  ALLOW_NULL,
+  DEFINED,
+  satisfiesRequired,
+} from "./required";
 export { select } from "./select";
 export { spread } from "./spread";
 export { getSpread } from "./spreadHelpers";

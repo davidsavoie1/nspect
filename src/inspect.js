@@ -16,7 +16,11 @@ import { ERRORS, OWN } from "./constants";
 import { unflex } from "./flex";
 import { unwrapKeyReason } from "./key";
 import { getPred } from "./pred";
-import { createRequiredPred, expandRequired, isRequired } from "./required";
+import {
+  createRequiredPred,
+  expandRequired,
+  hasRequiredRule,
+} from "./required";
 import { explain, flatMapErrors, isResult } from "./results";
 import { getSpread } from "./spreadHelpers";
 import {
@@ -60,7 +64,7 @@ export function inspectSpec({
   const required = expandRequired(requiredArg, value, getFrom);
 
   const shouldValidate =
-    !!selection && (isRequired(required) || value !== undefined);
+    !!selection && (hasRequiredRule(required) || value !== undefined);
 
   const firstColl = [spec, required, selection].find(isColl);
   const collType = firstColl && typeOf(firstColl);
