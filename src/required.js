@@ -9,7 +9,7 @@ import {
   isFunc,
   keys,
   newColl,
-  set,
+  setInPlace,
 } from "./util";
 import { getSpread } from "./spreadHelpers";
 
@@ -62,7 +62,7 @@ export function expandRequired(requirable, rootValue, concretePath = []) {
     for (const key of allKeys) {
       const childRequired = get(key, required) ?? spreadRequired;
       const childValue = get(key, value);
-      set(
+      setInPlace(
         key,
         expandAt(
           childRequired,

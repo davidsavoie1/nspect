@@ -7,7 +7,7 @@ import {
   isFunc,
   keys,
   mapColl,
-  set,
+  setInPlace,
   then,
   thenAll,
   typeOf,
@@ -156,7 +156,7 @@ export function inspectSpec({
 
         (resEntries) => {
           const res = resEntries.reduce(
-            (acc, [k, subRes]) => set(k, subRes, acc),
+            (acc, [k, subRes]) => setInPlace(k, subRes, acc),
             baseAcc
           );
 

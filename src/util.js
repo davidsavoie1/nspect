@@ -94,6 +94,18 @@ export const get = polymorph(
 
 export const set = polymorph(
   {
+    array: (key, value, arr) => {
+      const copy = Object.assign(new Array(arr.length), arr);
+      return setInPlace(key, value, copy);
+    },
+    map: (key, value, map) => new Map(map).set(key, value),
+    object: (key, value, obj) => ({ ...obj, [key]: value }),
+  },
+  3
+);
+
+export const setInPlace = polymorph(
+  {
     map: (key, value, map) => map.set(key, value),
     _: (key, value, x) => {
       x[key] = value;
@@ -115,9 +127,9 @@ export function setPath(path, x, coll) {
 
   const child = get(key, coll) || collFromKey(key);
 
-  if (!isColl(child)) return coll;
-
   if (restPath.length <= 0) return set(key, x, coll);
+
+  if (!isColl(child)) return coll;
 
   const updatedChild = setPath(restPath, x, child);
   return set(key, updatedChild, coll);
@@ -145,7 +157,7 @@ export function mapColl(fn, coll) {
   const targetColl = newColl(coll);
 
   for (const [k, v] of entries(coll)) {
-    set(k, fn(v, k, coll), targetColl);
+    setInPlace(k, fn(v, k, coll), targetColl);
   }
 
   for (const symbol of Object.getOwnPropertySymbols(coll)) {

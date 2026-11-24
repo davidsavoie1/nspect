@@ -9,7 +9,7 @@ import {
   isColl,
   isFunc,
   keys,
-  set,
+  setInPlace,
   then,
   typeOf,
 } from "./util";
@@ -218,10 +218,10 @@ export function inspectionReducer(
 
               return {
                 ...acc,
-                deps: set(k, subDeps, acc.deps),
+                deps: setInPlace(k, subDeps, acc.deps),
                 differs: acc.differs || subDiffers,
-                res: set(k, subRes, acc.res),
-                value: set(k, subValue, acc.value),
+                res: setInPlace(k, subRes, acc.res),
+                value: setInPlace(k, subValue, acc.value),
               };
             }
           );

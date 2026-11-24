@@ -10,7 +10,7 @@ import {
   isPromise,
   keys,
   newColl,
-  set,
+  setInPlace,
   typeOf,
 } from "./util";
 
@@ -92,7 +92,7 @@ function combineCollSpecs(coll1, coll2) {
           ? spec2
           : and(spec1, spec2);
 
-    return set(key, spec, acc);
+    return setInPlace(key, spec, acc);
   }, newColl(coll1));
 
   return setSpread(combinedSpread, combinedCollSpec);
