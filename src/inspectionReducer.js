@@ -34,15 +34,15 @@ export function inspectionReducer(
     key,
     path = [],
     prevRootValue,
-    required,
+    required: requiredArg,
     rootValue,
     selection = true,
-    spec,
+    spec: specArg,
   } = {}
 ) {
   /* PREPARATION */
-  const _required = expandRequired(required, nextValue, getFrom);
-  const _spec = unflex(spec, nextValue, getFrom);
+  const required = expandRequired(requiredArg, nextValue, getFrom);
+  const spec = unflex(specArg, nextValue, getFrom);
 
   const {
     active: prevActive,
@@ -65,21 +65,18 @@ export function inspectionReducer(
   const invalidated = activated || depChanged;
 
   const shouldValidate =
-    !!selection && (isRequired(_required) || nextValue !== undefined);
+    !!selection && (isRequired(required) || nextValue !== undefined);
 
-  const firstColl = [_spec, _required, selection].find(isColl);
+  const firstColl = [spec, required, selection].find(isColl);
   const collType = firstColl && typeOf(firstColl);
 
   /* Create a predicate function that will check synchronously all "meta" data,
    * such as presence, requirement or collection type. */
   const checkMeta = tagAsResult(
-    combineSyncPreds(
-      createRequiredPred(_required),
-      createCollTypePred(collType)
-    )
+    combineSyncPreds(createRequiredPred(required), createCollTypePred(collType))
   );
 
-  const ownPred = getPred(_spec);
+  const ownPred = getPred(spec);
 
   let ownDeps;
 
@@ -175,7 +172,7 @@ export function inspectionReducer(
    * children are not cached results of the current collection spec. */
   const prevChildRes = isResult(prevRes) ? undefined : prevRes;
 
-  const allKeys = [_spec, _required, selection, nextValue]
+  const allKeys = [spec, required, selection, nextValue]
     .filter(isColl)
     .flatMap(keys)
     .reduce((ks, k) => (ks.includes(k) || k === "..." ? ks : [...ks, k]), []);
@@ -206,10 +203,10 @@ export function inspectionReducer(
               key: k,
               path: [...path, k],
               prevRootValue,
-              required: get(k, _required) ?? getSpread(_required),
+              required: get(k, required) ?? getSpread(required),
               rootValue,
               selection: subSelection,
-              spec: get(k, _spec) ?? getSpread(_spec),
+              spec: get(k, spec) ?? getSpread(spec),
             }),
             (subReduced) => {
               const {

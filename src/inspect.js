@@ -48,31 +48,31 @@ export function inspect({
 export function inspectSpec({
   key,
   path = [],
-  required,
+  required: requiredArg,
   rootValue,
   selection = true,
-  spec,
+  spec: specArg,
   stopEarly = false, // Should validation stop as soon as an error is encountered,
   value,
 } = {}) {
   /* PREPARATION */
-  const _spec = unflex(spec, value, getFrom);
-  const _required = expandRequired(required, value, getFrom);
+  const spec = unflex(specArg, value, getFrom);
+  const required = expandRequired(requiredArg, value, getFrom);
 
   const shouldValidate =
-    !!selection && (isRequired(_required) || value !== undefined);
+    !!selection && (isRequired(required) || value !== undefined);
 
-  const firstColl = [_spec, _required, selection].find(isColl);
+  const firstColl = [spec, required, selection].find(isColl);
   const collType = firstColl && typeOf(firstColl);
 
   /* Create a predicate function that will check synchronously all "meta" data,
    * such as presence, requirement or collection type. */
   const checkMeta = combineSyncPreds(
-    createRequiredPred(_required),
+    createRequiredPred(required),
     createCollTypePred(collType)
   );
 
-  const ownPred = getPred(_spec);
+  const ownPred = getPred(spec);
 
   /* Create `getFrom` pred validation second argument */
   function getFrom(relPathOrFn) {
@@ -112,7 +112,7 @@ export function inspectSpec({
       if (stopEarly && ownRes !== undefined)
         return attachOwnRes({ ownRes, res: baseAcc, value });
 
-      const allKeys = [_spec, _required, selection, value]
+      const allKeys = [spec, required, selection, value]
         .filter(isColl)
         .flatMap(keys)
         .reduce(
@@ -133,10 +133,10 @@ export function inspectSpec({
             inspectSpec({
               key: k,
               path: [...path, k],
-              required: get(k, _required) ?? getSpread(_required),
+              required: get(k, required) ?? getSpread(required),
               rootValue,
               selection: subSelection,
-              spec: get(k, _spec) ?? getSpread(_spec),
+              spec: get(k, spec) ?? getSpread(spec),
               stopEarly,
               value: subVal,
             }),
