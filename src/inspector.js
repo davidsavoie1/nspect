@@ -197,13 +197,18 @@ function createCursor(state, ...path) {
     return createCursor(state, ...normalizedPath, ...subPath);
   }
 
-  const forPath = interpretPath(state, normalizedPath);
-
-  attachProperties(cursor, forPath);
+  const explainedResult = interpretPath(state, normalizedPath);
 
   if (state.expired) {
-    cursor.expired = true;
+    explainedResult.expired = true;
   }
+
+  attachProperties(cursor, explainedResult);
+
+  /* Add an `inspection` getter */
+  Object.defineProperty(cursor, "inspection", {
+    get: () => ({ ...explainedResult }),
+  });
 
   return cursor;
 }

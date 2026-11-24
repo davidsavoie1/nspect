@@ -14,6 +14,39 @@ function observeRoot(inspector) {
 }
 
 describe("nspector", () => {
+  it("exposes a shallow copy of the inspection alongside direct cursor fields", () => {
+    const inspector = nspector({ spec: () => "invalid" });
+    const cursor = inspector.inspect(1);
+    const inspection = cursor.inspection;
+
+    expect(inspection).toMatchObject({ valid: false, value: 1 });
+    expect(inspection.errors).toBe(cursor.errors);
+    inspection.valid = true;
+    expect(cursor.valid).toBe(false);
+    expect(cursor.inspection.valid).toBe(false);
+  });
+
+  it("reports expiration in inspections at the root and at a field", async () => {
+    const inspector = nspector({ spec: { field: async () => true } });
+
+    const first = inspector.inspect({ field: 1 });
+    const second = inspector.inspect({ field: 2 });
+    const [expired, current] = await Promise.all([first, second]);
+
+    expect(expired.expired).toBe(true);
+    expect(expired.inspection).toMatchObject({
+      expired: true,
+      valid: true,
+      value: { field: 1 },
+    });
+    expect(expired("field").inspection).toMatchObject({
+      expired: true,
+      value: 1,
+    });
+    expect(current.inspection).not.toHaveProperty("expired");
+    expect(current("field").inspection).not.toHaveProperty("expired");
+  });
+
   it("reads each cursor's own rule under an absent optional branch", () => {
     const inspector = nspector({
       required: { address: nspect.opt({ city: true }) },
