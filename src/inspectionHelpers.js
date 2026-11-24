@@ -1,4 +1,4 @@
-import equal from "fast-deep-equal/es6";
+import equal from "fast-deep-equal/es6/index.js";
 import { getFromValue, isColl, isFunc, isPromise, then, typeOf } from "./util";
 import { DEPS, DEPS_SEPARATOR, VALID } from "./constants";
 import { checkPred } from "./pred";
