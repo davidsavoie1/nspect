@@ -1,6 +1,5 @@
 export const defaultMessages = {
   isInvalid: "is invalid",
-  isMissing: "is missing",
   isRequired: "is required",
 };
 
@@ -9,7 +8,7 @@ export function getMessage(key, messages = defaultMessages) {
 }
 
 export function getMessages() {
-  return defaultMessages;
+  return { ...defaultMessages };
 }
 
 export function setMessages(messages = {}) {

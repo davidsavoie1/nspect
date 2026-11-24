@@ -17,4 +17,4 @@
  * typeOf(new WeakMap()) //weakmap
  * typeOf(new Map()) //map */
 export const typeOf = (obj) =>
-  ({}.toString.call(obj).split(" ")[1].slice(0, -1).toLowerCase());
+  ({}).toString.call(obj).split(" ")[1].slice(0, -1).toLowerCase();

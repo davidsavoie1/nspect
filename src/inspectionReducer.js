@@ -15,17 +15,14 @@ import {
 } from "./util";
 import { DEPS, DEPS_SEPARATOR, ERRORS, OWN } from "./constants";
 import { unflex } from "./flex";
-import { isOpt } from "./opt";
 import { getPred } from "./pred";
-import { getSpread } from "./spreadHelpers";
+import { createRequiredPred, expandRequired, isRequired } from "./required";
 import { flatMapErrors, isResult, tagAsResult } from "./results";
+import { getSpread } from "./spreadHelpers";
 import {
   anyDepChanged,
   combineSyncPreds,
   createCollTypePred,
-  expandRequired,
-  hasValue,
-  isPresent,
   validatePred,
 } from "./inspectionHelpers";
 
@@ -34,7 +31,6 @@ export function inspectionReducer(
   nextValue,
   {
     active,
-    ensure,
     key,
     path = [],
     prevRootValue,
@@ -45,9 +41,8 @@ export function inspectionReducer(
   } = {}
 ) {
   /* PREPARATION */
-  const _ensure = expandRequired(ensure, nextValue, getFrom);
-  const _spec = unflex(spec, nextValue, getFrom);
   const _required = expandRequired(required, nextValue, getFrom);
+  const _spec = unflex(spec, nextValue, getFrom);
 
   const {
     active: prevActive,
@@ -69,20 +64,17 @@ export function inspectionReducer(
 
   const invalidated = activated || depChanged;
 
-  const isRequired = _required && !isOpt(_required);
-  const mustEnsure = _ensure && !isOpt(_ensure);
   const shouldValidate =
-    !!selection && (isRequired || mustEnsure || nextValue !== undefined);
+    !!selection && (isRequired(_required) || nextValue !== undefined);
 
-  const firstColl = [_spec, _required, _ensure, selection].find(isColl);
+  const firstColl = [_spec, _required, selection].find(isColl);
   const collType = firstColl && typeOf(firstColl);
 
   /* Create a predicate function that will check synchronously all "meta" data,
    * such as presence, requirement or collection type. */
   const checkMeta = tagAsResult(
     combineSyncPreds(
-      isRequired && hasValue,
-      mustEnsure && isPresent,
+      createRequiredPred(_required),
       createCollTypePred(collType)
     )
   );
@@ -184,7 +176,7 @@ export function inspectionReducer(
    * children are not cached results of the current collection spec. */
   const prevChildRes = isResult(prevRes) ? undefined : prevRes;
 
-  const allKeys = [_spec, _required, _ensure, selection, nextValue]
+  const allKeys = [_spec, _required, selection, nextValue]
     .filter(isColl)
     .flatMap(keys)
     .reduce((ks, k) => (ks.includes(k) || k === "..." ? ks : [...ks, k]), []);
@@ -212,7 +204,6 @@ export function inspectionReducer(
           return then(
             inspectionReducer(subAcc, subVal, {
               active: isColl(active) ? get(k, active) : active,
-              ensure: get(k, _ensure) ?? getSpread(_ensure),
               key: k,
               path: [...path, k],
               prevRootValue,

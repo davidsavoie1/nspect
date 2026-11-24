@@ -3,7 +3,6 @@ import { then } from "./util";
 
 /* Inspect value and return value if valid, throw result if invalid. */
 export function conform({
-  ensure,
   required,
   selection,
   spec,
@@ -12,7 +11,6 @@ export function conform({
 }) {
   return then(
     inspect({
-      ensure,
       required,
       selection,
       spec,

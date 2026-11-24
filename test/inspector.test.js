@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import nspect from "./nspect.js";
 
-const { nspector, or } = nspect;
+const { ALLOW_EMPTY, ALLOW_NULL, DEFINED, nspector, or } = nspect;
 
 function observeRoot(inspector) {
   let createCursor;
@@ -13,6 +13,47 @@ function observeRoot(inspector) {
 }
 
 describe("nspector", () => {
+  it.each([
+    [true, undefined, false],
+    [true, null, false],
+    [true, "", false],
+    [true, false, true],
+    [true, 0, true],
+    [true, "value", true],
+    [ALLOW_NULL, undefined, false],
+    [ALLOW_NULL, null, true],
+    [ALLOW_NULL, "", false],
+    [ALLOW_EMPTY, undefined, false],
+    [ALLOW_EMPTY, null, false],
+    [ALLOW_EMPTY, "", true],
+    [DEFINED, undefined, false],
+    [DEFINED, null, true],
+    [DEFINED, "", true],
+  ])("validates required %s with %j", (required, value, valid) => {
+    const inspector = nspector({ required });
+    const root = observeRoot(inspector);
+
+    inspector.inspect(value);
+
+    expect(root().valid).toBe(valid);
+  });
+
+  it.each([
+    [ALLOW_NULL, null, true],
+    [ALLOW_NULL, "", false],
+    [ALLOW_EMPTY, null, false],
+    [ALLOW_EMPTY, "", true],
+    [DEFINED, null, true],
+    [DEFINED, "", true],
+  ])("supports %s as a nested required rule for %j", (rule, value, valid) => {
+    const inspector = nspector({ required: { field: rule } });
+    const root = observeRoot(inspector);
+
+    inspector.inspect({ field: value });
+
+    expect(root().valid).toBe(valid);
+  });
+
   it.each([undefined, true, 1])(
     "treats a root selection of %j as full validation",
     (selection) => {

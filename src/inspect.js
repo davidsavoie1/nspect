@@ -14,22 +14,18 @@ import {
 } from "./util";
 import { ERRORS, OWN } from "./constants";
 import { unflex } from "./flex";
-import { isOpt } from "./opt";
 import { unwrapKeyReason } from "./key";
 import { getPred } from "./pred";
-import { getSpread } from "./spreadHelpers";
+import { createRequiredPred, expandRequired, isRequired } from "./required";
 import { explain, flatMapErrors, isResult } from "./results";
+import { getSpread } from "./spreadHelpers";
 import {
   combineSyncPreds,
   createCollTypePred,
-  expandRequired,
-  hasValue,
-  isPresent,
   validatePred,
 } from "./inspectionHelpers";
 
 export function inspect({
-  ensure,
   required,
   selection,
   spec,
@@ -38,7 +34,6 @@ export function inspect({
 }) {
   return then(
     inspectSpec({
-      ensure,
       required,
       rootValue: value,
       selection,
@@ -51,7 +46,6 @@ export function inspect({
 }
 
 export function inspectSpec({
-  ensure,
   key,
   path = [],
   required,
@@ -62,23 +56,19 @@ export function inspectSpec({
   value,
 } = {}) {
   /* PREPARATION */
-  const _ensure = expandRequired(ensure, value, getFrom);
   const _spec = unflex(spec, value, getFrom);
   const _required = expandRequired(required, value, getFrom);
 
-  const isRequired = _required && !isOpt(_required);
-  const mustEnsure = _ensure && !isOpt(_ensure);
   const shouldValidate =
-    !!selection && (isRequired || mustEnsure || value !== undefined);
+    !!selection && (isRequired(_required) || value !== undefined);
 
-  const firstColl = [_spec, _required, _ensure, selection].find(isColl);
+  const firstColl = [_spec, _required, selection].find(isColl);
   const collType = firstColl && typeOf(firstColl);
 
   /* Create a predicate function that will check synchronously all "meta" data,
    * such as presence, requirement or collection type. */
   const checkMeta = combineSyncPreds(
-    isRequired && hasValue,
-    mustEnsure && isPresent,
+    createRequiredPred(_required),
     createCollTypePred(collType)
   );
 
@@ -122,7 +112,7 @@ export function inspectSpec({
       if (stopEarly && ownRes !== undefined)
         return attachOwnRes({ ownRes, res: baseAcc, value });
 
-      const allKeys = [_spec, _required, _ensure, selection, value]
+      const allKeys = [_spec, _required, selection, value]
         .filter(isColl)
         .flatMap(keys)
         .reduce(
@@ -141,7 +131,6 @@ export function inspectSpec({
 
           return then(
             inspectSpec({
-              ensure: get(k, _ensure) ?? getSpread(_ensure),
               key: k,
               path: [...path, k],
               required: get(k, _required) ?? getSpread(_required),

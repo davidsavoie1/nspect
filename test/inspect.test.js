@@ -2,7 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import nspect from "./nspect.js";
 
-const { and, check, conform, inspect, isValid, nilable, opt } = nspect;
+const {
+  ALLOW_EMPTY,
+  ALLOW_NULL,
+  DEFINED,
+  and,
+  check,
+  conform,
+  inspect,
+  isValid,
+  nilable,
+  opt,
+} = nspect;
 
 describe("inspect", () => {
   it("stays synchronous when every predicate is synchronous", () => {
@@ -185,10 +196,9 @@ describe("inspection conveniences", () => {
 });
 
 describe("selection scope", () => {
-  it("ignores spec, required and ensure outside the selection", () => {
+  it("ignores spec and required outside the selection", () => {
     let predicateCalled = false;
     const result = inspect({
-      ensure: { excluded: true },
       required: { excluded: true },
       selection: { included: true },
       spec: {
@@ -218,28 +228,6 @@ describe("selection scope", () => {
     }
   );
 
-  it("requires only presence for a selected ensure value", () => {
-    const missing = inspect({
-      ensure: { field: true },
-      selection: { field: true },
-      value: {},
-    });
-    const nullValue = inspect({
-      ensure: { field: true },
-      selection: { field: true },
-      value: { field: null },
-    });
-    const emptyString = inspect({
-      ensure: { field: true },
-      selection: { field: true },
-      value: { field: "" },
-    });
-
-    expect(missing.valid).toBe(false);
-    expect(nullValue.valid).toBe(true);
-    expect(emptyString.valid).toBe(true);
-  });
-
   it("preserves the shape of an existing unselected branch", () => {
     const result = inspect({
       selection: { included: true },
@@ -254,10 +242,8 @@ describe("selection scope", () => {
 describe("result shape", () => {
   it("unites rule, selection and value keys on an actual collection", () => {
     const result = inspect({
-      ensure: { fromEnsure: true },
       required: { fromRequired: true },
       selection: {
-        fromEnsure: true,
         fromRequired: true,
         fromSelection: true,
         fromSpec: true,
@@ -270,7 +256,6 @@ describe("result shape", () => {
     expect(Object.keys(result.result)).toEqual([
       "fromSpec",
       "fromRequired",
-      "fromEnsure",
       "fromSelection",
       "fromValue",
     ]);
@@ -298,64 +283,87 @@ describe("result shape", () => {
 });
 
 describe("dynamic presence rules", () => {
-  it.each(["required", "ensure"])(
-    "preserves getFrom through nested %s functions",
-    (option) => {
-      const dynamicRule = () => (_value, getFrom) =>
-        getFrom("../mode") === "active";
+  it("preserves getFrom through nested required functions", () => {
+    const dynamicRule = () => (_value, getFrom) =>
+      getFrom("../mode") === "active";
 
-      const result = inspect({
-        [option]: { field: dynamicRule },
-        value: { mode: "active" },
-      });
+    const result = inspect({
+      required: { field: dynamicRule },
+      value: { mode: "active" },
+    });
 
-      expect(result.valid).toBe(false);
-      expect(result.error.pathname).toBe("field");
-    }
-  );
+    expect(result.valid).toBe(false);
+    expect(result.error.pathname).toBe("field");
+  });
 
-  it.each(["required", "ensure"])(
-    "rejects an asynchronous %s resolver",
-    (option) => {
-      expect(() =>
-        inspect({
-          [option]: async () => true,
-          value: 1,
-        })
-      ).toThrowError("A presence rule must resolve synchronously");
-    }
-  );
+  it("rejects an asynchronous required resolver", () => {
+    expect(() =>
+      inspect({
+        required: async () => true,
+        value: 1,
+      })
+    ).toThrowError("A presence rule must resolve synchronously");
+  });
 });
 
 describe("optional presence rules", () => {
-  it.each(["required", "ensure"])(
-    "allows an absent optional %s branch",
-    (option) => {
-      const result = inspect({
-        [option]: {
-          address: opt({ street: true }),
-        },
-        value: {},
-      });
+  it("allows an absent optional required branch", () => {
+    const result = inspect({
+      required: {
+        address: opt({ street: true }),
+      },
+      value: {},
+    });
 
-      expect(result.valid).toBe(true);
-    }
-  );
+    expect(result.valid).toBe(true);
+  });
 
-  it.each(["required", "ensure"])(
-    "validates the children of a present optional %s branch",
-    (option) => {
-      const result = inspect({
-        [option]: {
-          address: opt({ street: true }),
-        },
-        value: { address: {} },
-      });
+  it("validates the children of a present optional required branch", () => {
+    const result = inspect({
+      required: {
+        address: opt({ street: true }),
+      },
+      value: { address: {} },
+    });
 
-      expect(result.valid).toBe(false);
-      expect(result.error.pathname).toBe("address.street");
-    }
-  );
+    expect(result.valid).toBe(false);
+    expect(result.error.pathname).toBe("address.street");
+  });
+});
+
+describe("required values", () => {
+  it.each([
+    [true, undefined, false],
+    [true, null, false],
+    [true, "", false],
+    [true, false, true],
+    [true, 0, true],
+    [true, "value", true],
+    [ALLOW_NULL, undefined, false],
+    [ALLOW_NULL, null, true],
+    [ALLOW_NULL, "", false],
+    [ALLOW_EMPTY, undefined, false],
+    [ALLOW_EMPTY, null, false],
+    [ALLOW_EMPTY, "", true],
+    [DEFINED, undefined, false],
+    [DEFINED, null, true],
+    [DEFINED, "", true],
+  ])("validates required %s with %j", (required, value, valid) => {
+    expect(inspect({ required, value }).valid).toBe(valid);
+  });
+
+  it.each([
+    [ALLOW_NULL, null, true],
+    [ALLOW_NULL, "", false],
+    [ALLOW_EMPTY, null, false],
+    [ALLOW_EMPTY, "", true],
+    [DEFINED, null, true],
+    [DEFINED, "", true],
+  ])("supports %s as a nested required rule for %j", (rule, value, valid) => {
+    expect(
+      inspect({ required: { field: rule }, value: { field: value } }).valid
+    ).toBe(valid);
+  });
 });
 
 describe("nilable specs", () => {
@@ -378,9 +386,11 @@ describe("nilable specs", () => {
     expect(inspect({ required: true, spec, value }).valid).toBe(false);
   });
 
-  it("keeps undefined invalid but accepts null with ensure", () => {
-    expect(inspect({ ensure: true, spec, value: undefined }).valid).toBe(false);
-    expect(inspect({ ensure: true, spec, value: null }).valid).toBe(true);
+  it("keeps undefined invalid but accepts null when only defined is required", () => {
+    expect(inspect({ required: DEFINED, spec, value: undefined }).valid).toBe(
+      false
+    );
+    expect(inspect({ required: DEFINED, spec, value: null }).valid).toBe(true);
   });
 });
 

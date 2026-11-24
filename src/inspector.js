@@ -15,7 +15,6 @@ import {
 
 export function inspector({
   latent = false, // Inactive at first, waiting for activation or first submit?
-  ensure,
   required,
   selection,
   spec,
@@ -30,7 +29,6 @@ export function inspector({
   let publishedCursor = createCursor(state);
 
   const baseArgs = {
-    ensure: select(selection, ensure),
     required: select(selection, required),
     selection,
     spec: select(selection, spec),

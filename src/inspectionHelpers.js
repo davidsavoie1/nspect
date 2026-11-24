@@ -1,14 +1,6 @@
 import equal from "fast-deep-equal/es6";
-import {
-  assertSync,
-  getFromValue,
-  isColl,
-  isFunc,
-  isPromise,
-  then,
-  typeOf,
-} from "./util";
-import { DEPS, DEPS_SEPARATOR, MISSING_VALUES, VALID } from "./constants";
+import { getFromValue, isColl, isFunc, isPromise, then, typeOf } from "./util";
+import { DEPS, DEPS_SEPARATOR, VALID } from "./constants";
 import { checkPred } from "./pred";
 import { getMessage } from "./messages";
 import { explain, isResult } from "./results";
@@ -45,7 +37,7 @@ export function combineSyncPreds(...preds) {
 }
 
 export function createCollTypePred(collType) {
-  if (!collType) return undefined;
+  if (!collType) return () => true;
   return function isCollType(x) {
     return typeOf(x) === collType || `must be of type ${collType}`;
   };
@@ -88,25 +80,4 @@ function interpretPredAnswer(ans, value) {
   }
 
   return { valid: false, reason: ans || getMessage("isInvalid") };
-}
-
-/* `requirable` can be a function that will return a `required` prop
- * when passed in the value and the `getFrom` function. */
-export function expandRequired(requirable, value, getFrom) {
-  if (isFunc(requirable)) {
-    const expanded = assertSync(
-      requirable(value, getFrom),
-      "A presence rule must resolve synchronously"
-    );
-    return expandRequired(expanded, value, getFrom);
-  }
-  return requirable;
-}
-
-export function hasValue(x) {
-  return !MISSING_VALUES.includes(x) || getMessage("isRequired");
-}
-
-export function isPresent(x) {
-  return x !== undefined || getMessage("isMissing");
 }
