@@ -1,10 +1,12 @@
 import equal from "fast-deep-equal/es6";
 import { inspectionReducer } from "./inspectionReducer";
+import { expandRequired } from "./required";
 import { explain } from "./results";
 import { select } from "./select";
 import {
   collFromKey,
   get,
+  getPath,
   isArr,
   isColl,
   isFunc,
@@ -40,6 +42,7 @@ export function inspector({
     /* Ensure the last inspection promise has resolved before inspecting. */
     const prevValue = getPrevValue();
     const nextValue = getNextValue();
+    const expandedRequired = expandRequired(baseArgs.required, nextValue);
 
     const newRevision = revision + 1;
     revision = newRevision;
@@ -49,6 +52,7 @@ export function inspector({
         prevRootValue: prevValue,
         rootValue: nextValue,
         ...baseArgs,
+        required: expandedRequired,
         active,
       }),
       (reduced) => {
@@ -205,17 +209,18 @@ function createCursor(state, ...path) {
 }
 
 function interpretPath(state, path = []) {
+  const required = getPath(path, state.required);
   let res = state.res;
   let value = state.value;
 
   for (const key of path) {
-    if (!isColl(value)) return explain(undefined, undefined);
+    if (!isColl(value)) return explain(undefined, { required });
 
-    value = get(key, value);
     res = get(key, res);
+    value = get(key, value);
   }
 
-  return explain(res, value);
+  return explain(res, { required, value });
 }
 
 function normalizePaths(path) {

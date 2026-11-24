@@ -16,11 +16,7 @@ import {
 import { DEPS, DEPS_SEPARATOR, ERRORS, OWN } from "./constants";
 import { unflex } from "./flex";
 import { getPred } from "./pred";
-import {
-  createRequiredPred,
-  expandRequired,
-  hasRequiredRule,
-} from "./required";
+import { createRequiredPred, hasRequiredRule } from "./required";
 import { flatMapErrors, isResult, tagAsResult } from "./results";
 import { getSpread } from "./spreadHelpers";
 import {
@@ -38,14 +34,13 @@ export function inspectionReducer(
     key,
     path = [],
     prevRootValue,
-    required: requiredArg,
+    required,
     rootValue,
     selection = true,
     spec: specArg,
   } = {}
 ) {
   /* PREPARATION */
-  const required = expandRequired(requiredArg, nextValue, getFrom);
   const spec = unflex(specArg, nextValue, getFrom);
 
   const {
@@ -125,6 +120,7 @@ export function inspectionReducer(
     const baseReturn = {
       active,
       differs,
+      required,
     };
 
     if (invalidated || differs) {
@@ -207,7 +203,7 @@ export function inspectionReducer(
               key: k,
               path: [...path, k],
               prevRootValue,
-              required: get(k, required) ?? getSpread(required),
+              required: get(k, required),
               rootValue,
               selection: subSelection,
               spec: get(k, spec) ?? getSpread(spec),
@@ -252,6 +248,7 @@ export function inspectionReducer(
             active,
             deps,
             differs,
+            required,
             value,
           };
 

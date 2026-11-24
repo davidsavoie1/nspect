@@ -1,6 +1,16 @@
+import { OPTIONAL } from "./constants";
 import { getMessage } from "./messages";
 import { isOpt } from "./opt";
-import { assertSync, get, getFromValue, isFunc } from "./util";
+import {
+  assertSync,
+  get,
+  getFromValue,
+  isColl,
+  isFunc,
+  keys,
+  newColl,
+  set,
+} from "./util";
 import { getSpread } from "./spreadHelpers";
 
 export const ALLOW_EMPTY = Symbol("ALLOW_EMPTY"); // "" accepted
@@ -15,27 +25,60 @@ export function satisfiesRequired({
   required: rootRequired,
   value: rootValue,
 }) {
-  let currPath = [];
-  let required = expandRequired(
-    rootRequired,
-    rootValue,
-    createGetFrom(currPath)
-  );
+  let required = expandRequired(rootRequired, rootValue, path);
   let value = rootValue;
 
   for (const key of path) {
     /* Do not require descendants of an absent optional branch. */
     if (isOpt(required) && value === undefined) return true;
 
-    required = get(key, required) ?? getSpread(required);
+    required = get(key, required);
     value = get(key, value);
-    currPath = [...currPath, key];
-    required = expandRequired(required, value, createGetFrom(currPath));
   }
 
   return checkRequired({ required, value });
+}
 
-  /* Create `getFrom` pred validation second argument */
+/* Expand a complete required tree for one inspection. Dynamic rules are
+ * resolved once at their concrete path and spreads are materialized from
+ * the keys present in the inspected value. */
+export function expandRequired(requirable, rootValue, concretePath = []) {
+  return expandAt(requirable, rootValue, [], concretePath);
+
+  function expandAt(requirableAtPath, value, path, remainingConcretePath) {
+    const required = resolve(requirableAtPath, value, createGetFrom(path));
+
+    if (!isColl(required)) return required;
+
+    const expanded = newColl(required);
+    const spreadRequired = getSpread(required);
+    const concreteKeys =
+      remainingConcretePath.length > 0 ? [remainingConcretePath[0]] : [];
+    const allKeys = [...keys(required), ...keys(value), ...concreteKeys].reduce(
+      (acc, key) => (key === "..." || acc.includes(key) ? acc : [...acc, key]),
+      []
+    );
+
+    for (const key of allKeys) {
+      const childRequired = get(key, required) ?? spreadRequired;
+      const childValue = get(key, value);
+      set(
+        key,
+        expandAt(
+          childRequired,
+          childValue,
+          [...path, key],
+          key === remainingConcretePath[0] ? remainingConcretePath.slice(1) : []
+        ),
+        expanded
+      );
+    }
+
+    if (required[OPTIONAL]) expanded[OPTIONAL] = true;
+
+    return expanded;
+  }
+
   function createGetFrom(path) {
     return function getFrom(relPathOrFn) {
       if (isFunc(relPathOrFn)) return relPathOrFn();
@@ -45,15 +88,14 @@ export function satisfiesRequired({
   }
 }
 
-/* `requirable` can be a function that will return a `required` prop
- * when passed in the value and the `getFrom` function. */
-export function expandRequired(requirable, value, getFrom) {
+/* A dynamic rule may return another dynamic rule. */
+function resolve(requirable, value, getFrom) {
   if (isFunc(requirable)) {
     const expanded = assertSync(
       requirable(value, getFrom),
       "A presence rule must resolve synchronously"
     );
-    return expandRequired(expanded, value, getFrom);
+    return resolve(expanded, value, getFrom);
   }
   return requirable;
 }

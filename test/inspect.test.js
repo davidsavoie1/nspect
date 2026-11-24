@@ -258,8 +258,8 @@ describe("result shape", () => {
     expect(Object.keys(result.result)).toEqual([
       "fromSpec",
       "fromRequired",
-      "fromSelection",
       "fromValue",
+      "fromSelection",
     ]);
   });
 
@@ -415,6 +415,16 @@ describe("required values", () => {
         path: ["field"],
         required: spread(true, {}),
         value: {},
+      })
+    ).toBe(false);
+  });
+
+  it("materializes a spread for an undefined Map key", () => {
+    expect(
+      satisfiesRequired({
+        path: [undefined],
+        required: spread(true, new Map()),
+        value: new Map(),
       })
     ).toBe(false);
   });

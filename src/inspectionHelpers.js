@@ -59,7 +59,7 @@ export function validatePredSpecma(pred, value, getFrom, options) {
 
 function interpretPredAnswer(ans, value) {
   if (isResult(ans)) {
-    const inspection = explain(ans, value);
+    const inspection = explain(ans, { value });
     if (inspection.valid) return VALID;
 
     return {

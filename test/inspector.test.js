@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import nspect from "./nspect.js";
 
-const { ALLOW_EMPTY, ALLOW_NULL, DEFINED, nspector, or } = nspect;
+const { ALLOW_EMPTY, ALLOW_NULL, DEFINED, getSpread, nspector, or, spread } =
+  nspect;
 
 function observeRoot(inspector) {
   let createCursor;
@@ -13,6 +14,46 @@ function observeRoot(inspector) {
 }
 
 describe("nspector", () => {
+  it("reads each cursor's own rule under an absent optional branch", () => {
+    const inspector = nspector({
+      required: { address: nspect.opt({ city: true }) },
+    });
+    const cursor = inspector.inspect({});
+
+    expect(cursor.valid).toBe(true);
+    expect(cursor("address").isRequired).toBe(false);
+    expect(cursor("address.city").isRequired).toBe(true);
+    expect(cursor("address.city.extra").isRequired).toBe(false);
+  });
+
+  it("expands required functions once into a concrete tree per inspection", () => {
+    const resolveEnabled = vi.fn((enabled) => !!enabled);
+    const required = spread({ enabled: resolveEnabled }, { fixed: false });
+    const inspector = nspector({ required });
+
+    inspector.inspect({ first: { enabled: true }, second: {} });
+
+    expect(resolveEnabled).toHaveBeenCalledTimes(2);
+    expect(inspector.state.required).toMatchObject({
+      first: { enabled: true },
+      second: { enabled: false },
+    });
+    expect(inspector.state.required).toHaveProperty("fixed");
+    expect(getSpread(inspector.state.required)).toBeUndefined();
+  });
+
+  it("re-expands required functions for each inspection", () => {
+    const resolveRequired = vi.fn((value) => value > 0);
+    const inspector = nspector({ required: resolveRequired });
+
+    inspector.inspect(1);
+    expect(inspector.state.required).toBe(true);
+
+    inspector.inspect(0);
+    expect(inspector.state.required).toBe(false);
+    expect(resolveRequired).toHaveBeenCalledTimes(2);
+  });
+
   it("reports whether the scalar value differs from the previous inspection", () => {
     const inspector = nspector({});
 

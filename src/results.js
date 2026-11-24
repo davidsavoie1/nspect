@@ -1,5 +1,6 @@
 import { ERRORS, EXPLAINED, RESULT } from "./constants";
 import { isKeyReason, unwrapKeyReason } from "./key";
+import { hasRequiredRule } from "./required";
 import { get, isColl, isString } from "./util";
 
 /* Mark a structured inspection result returned through a predicate. */
@@ -86,8 +87,8 @@ export function enhanceError(err) {
   };
 }
 
-export function explain(inspectResult, value) {
-  if (inspectResult?.EXPLAINED) return inspectResult;
+export function explain(inspectResult, { required, value } = {}) {
+  if (inspectResult?.[EXPLAINED]) return inspectResult;
 
   const errors = getErrors(inspectResult, value);
   const error = errors[0];
@@ -100,6 +101,8 @@ export function explain(inspectResult, value) {
   const invalid = errors.length > 0;
   const ownInvalid = ownErrors.length > 0;
 
+  const isRequired = hasRequiredRule(required);
+
   return {
     [EXPLAINED]: true,
     error,
@@ -109,6 +112,7 @@ export function explain(inspectResult, value) {
     ownInvalid,
     ownValid: !ownInvalid,
     invalid,
+    isRequired,
     reason: reasons[0],
     reasons,
     result: unwrapKeyReason(inspectResult),

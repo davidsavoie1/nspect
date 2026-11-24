@@ -22,6 +22,7 @@ import {
   hasRequiredRule,
 } from "./required";
 import { explain, flatMapErrors, isResult } from "./results";
+import { select } from "./select";
 import { getSpread } from "./spreadHelpers";
 import {
   combineSyncPreds,
@@ -36,23 +37,24 @@ export function inspect({
   stopEarly = false, // Should validation stop as soon as an error is encountered,
   value,
 }) {
-  return then(
-    inspectSpec({
-      required,
-      rootValue: value,
-      selection,
-      spec,
-      stopEarly,
-      value,
-    }),
-    (inspectResult) => explain(inspectResult, value)
-  );
+  const expandedRequired = expandRequired(select(selection, required), value);
+
+  return inspectSpec({
+    explained: true,
+    required: expandedRequired,
+    rootValue: value,
+    selection,
+    spec,
+    stopEarly,
+    value,
+  });
 }
 
 export function inspectSpec({
+  explained = false, // Should result be explained
   key,
   path = [],
-  required: requiredArg,
+  required,
   rootValue,
   selection = true,
   spec: specArg,
@@ -61,8 +63,6 @@ export function inspectSpec({
 } = {}) {
   /* PREPARATION */
   const spec = unflex(specArg, value, getFrom);
-  const required = expandRequired(requiredArg, value, getFrom);
-
   const shouldValidate =
     !!selection && (hasRequiredRule(required) || value !== undefined);
 
@@ -77,6 +77,11 @@ export function inspectSpec({
   );
 
   const ownPred = getPred(spec);
+
+  function enhanceResult(result) {
+    if (!explained) return result;
+    return explain(result, { required, value });
+  }
 
   /* Create `getFrom` pred validation second argument */
   function getFrom(relPathOrFn) {
@@ -98,14 +103,15 @@ export function inspectSpec({
       : metaRes !== true
         ? metaRes
         : validateOwn(value),
+
     (ownRes) => {
       /* A structured result returned by a combinator already represents
        * the inspection of this node and should not be interpreted as its
        * own predicate result or traversed a second time. */
-      if (isResult(ownRes)) return ownRes;
+      if (isResult(ownRes)) return enhanceResult(ownRes);
 
       /* If not a collection, return own result only. */
-      if (!isColl(value)) return ownRes;
+      if (!isColl(value)) return enhanceResult(ownRes);
 
       /* If collection, reduce children in new reduced result */
       const nextType = typeOf(value);
@@ -114,7 +120,7 @@ export function inspectSpec({
 
       /* If stopping early and base value is already invalid, do not validate children */
       if (stopEarly && ownRes !== undefined)
-        return attachOwnRes({ ownRes, res: baseAcc, value });
+        return enhanceResult(attachOwnRes({ ownRes, res: baseAcc, value }));
 
       const allKeys = [spec, required, selection, value]
         .filter(isColl)
@@ -137,7 +143,7 @@ export function inspectSpec({
             inspectSpec({
               key: k,
               path: [...path, k],
-              required: get(k, required) ?? getSpread(required),
+              required: get(k, required),
               rootValue,
               selection: subSelection,
               spec: get(k, spec) ?? getSpread(spec),
@@ -147,13 +153,14 @@ export function inspectSpec({
             (subRes) => [k, subRes]
           );
         }, baseAcc),
+
         (resEntries) => {
           const res = resEntries.reduce(
             (acc, [k, subRes]) => set(k, subRes, acc),
             baseAcc
           );
 
-          return attachOwnRes({ ownRes, res, value });
+          return enhanceResult(attachOwnRes({ ownRes, res, value }));
         }
       );
     }
