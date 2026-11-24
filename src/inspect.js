@@ -80,7 +80,7 @@ export function inspectSpec({
 
   function enhanceResult(result) {
     if (!explained) return result;
-    return explain(result, { required, value });
+    return explain(result, { active: true, required, value });
   }
 
   /* Create `getFrom` pred validation second argument */

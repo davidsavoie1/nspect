@@ -1,4 +1,5 @@
 import equal from "fast-deep-equal/es6";
+import { childActivation, isNodeActive } from "./activation";
 import {
   entries,
   fromEntries,
@@ -50,8 +51,8 @@ export function inspectionReducer(
     value: prevValue,
   } = prevAcc;
 
-  const prevIsActive = !!prevActive && !isColl(prevActive);
-  const isActive = !!active && !isColl(active);
+  const prevIsActive = isNodeActive(prevActive);
+  const isActive = isNodeActive(active);
   const activated = !prevIsActive && isActive;
 
   const depChanged = anyDepChanged({
@@ -191,7 +192,7 @@ export function inspectionReducer(
             typeOf(prevValue) !== nextType
               ? {}
               : {
-                  active: isColl(prevActive) ? get(k, prevActive) : prevActive,
+                  active: childActivation(prevActive, k),
                   deps: get(k, prevDeps),
                   res: get(k, prevChildRes),
                   value: get(k, prevValue),
@@ -199,7 +200,7 @@ export function inspectionReducer(
 
           return then(
             inspectionReducer(subAcc, subVal, {
-              active: isColl(active) ? get(k, active) : active,
+              active: childActivation(active, k),
               key: k,
               path: [...path, k],
               prevRootValue,
@@ -236,7 +237,7 @@ export function inspectionReducer(
     ({ differs, deps, res, value }) => {
       const metaRes = checkMeta(value);
       return then(
-        !shouldValidate
+        !isActive || !shouldValidate
           ? undefined
           : metaRes !== true
             ? metaRes

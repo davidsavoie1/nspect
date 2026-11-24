@@ -1,19 +1,10 @@
 import equal from "fast-deep-equal/es6";
+import { childActivation, isNodeActive, setActivation } from "./activation";
 import { inspectionReducer } from "./inspectionReducer";
 import { expandRequired } from "./required";
 import { explain } from "./results";
 import { select } from "./select";
-import {
-  collFromKey,
-  get,
-  getPath,
-  isArr,
-  isColl,
-  isFunc,
-  isString,
-  setPath,
-  then,
-} from "./util";
+import { get, getPath, isArr, isFunc, isString, then } from "./util";
 
 export function inspector({
   latent = false, // Inactive at first, waiting for activation or first submit?
@@ -83,6 +74,24 @@ export function inspector({
     return rootCursor;
   }
 
+  function activatePath(path, newActive = true) {
+    const normalizedPath = normalizeActivationPath(path, state.value);
+
+    const nextActive = setActivation(active, normalizedPath, newActive);
+
+    /* If activation didn't change, don't reinspect. */
+    if (nextActive === active) return publishedCursor;
+
+    active = nextActive;
+
+    const currValue = state.value;
+
+    return inspect(
+      () => currValue,
+      () => state.value
+    );
+  }
+
   return {
     get result() {
       return state.res;
@@ -92,34 +101,11 @@ export function inspector({
       return state;
     },
 
-    activate(newActive) {
-      if (active === newActive) return;
-
-      active = !newActive;
-
-      const currValue = state.value;
-
-      return inspect(
-        () => currValue,
-        () => state.value
-      );
+    activate(newActive = true) {
+      return activatePath([], newActive);
     },
 
-    activatePath(path, newActive = true) {
-      const normalizedPath = normalizePaths(path);
-
-      const activeColl = isColl(active)
-        ? active
-        : collFromKey(normalizedPath[0]);
-      active = setPath(normalizedPath, newActive, activeColl);
-
-      const currValue = state.value;
-
-      return inspect(
-        () => currValue,
-        () => state.value
-      );
-    },
+    activatePath,
 
     changed(initialValue, value) {
       return !equal(select(selection, initialValue), select(selection, value));
@@ -188,44 +174,69 @@ export function inspector({
       );
     },
   };
-}
 
-function createCursor(state, ...path) {
-  const normalizedPath = normalizePaths(path);
+  function createCursor(state, ...path) {
+    const normalizedPath = normalizePaths(path);
 
-  function cursor(...subPath) {
-    return createCursor(state, ...normalizedPath, ...subPath);
+    function cursor(...subPath) {
+      return createCursor(state, ...normalizedPath, ...subPath);
+    }
+
+    const explainedResult = interpretPath(state, normalizedPath);
+
+    if (state.expired) {
+      explainedResult.expired = true;
+    }
+
+    attachProperties(cursor, explainedResult);
+
+    /* Add an `inspection` getter */
+    Object.defineProperty(cursor, "inspection", {
+      get: () => ({ ...explainedResult }),
+    });
+
+    cursor.activatePath = (subPath, newActive) => {
+      return activatePath([...normalizedPath, subPath], newActive);
+    };
+
+    cursor.activate = (newActive) => {
+      return activatePath(normalizedPath, newActive);
+    };
+
+    return cursor;
   }
-
-  const explainedResult = interpretPath(state, normalizedPath);
-
-  if (state.expired) {
-    explainedResult.expired = true;
-  }
-
-  attachProperties(cursor, explainedResult);
-
-  /* Add an `inspection` getter */
-  Object.defineProperty(cursor, "inspection", {
-    get: () => ({ ...explainedResult }),
-  });
-
-  return cursor;
 }
 
 function interpretPath(state, path = []) {
   const required = getPath(path, state.required);
+  let active = state.active;
   let res = state.res;
   let value = state.value;
 
   for (const key of path) {
-    if (!isColl(value)) return explain(undefined, { required });
-
+    active = childActivation(active, activationKey(value, key));
     res = get(key, res);
     value = get(key, value);
   }
 
-  return explain(res, { required, value });
+  return explain(res, { active: isNodeActive(active), required, value });
+}
+
+function normalizeActivationPath(path, rootValue) {
+  let parentValue = rootValue;
+  return normalizePaths(path).map((key) => {
+    const normalizedKey = activationKey(parentValue, key);
+    parentValue = get(normalizedKey, parentValue);
+    return normalizedKey;
+  });
+}
+
+function activationKey(value, key) {
+  if (isArr(value) && typeof key === "string" && /^(0|[1-9]\d*)$/.test(key)) {
+    const index = Number(key);
+    if (index < 2 ** 32 - 1) return index;
+  }
+  return key;
 }
 
 function normalizePaths(path) {

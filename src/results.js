@@ -87,7 +87,7 @@ export function enhanceError(err) {
   };
 }
 
-export function explain(inspectResult, { required, value } = {}) {
+export function explain(inspectResult, { active, required, value } = {}) {
   if (inspectResult?.[EXPLAINED]) return inspectResult;
 
   const errors = getErrors(inspectResult, value);
@@ -105,6 +105,7 @@ export function explain(inspectResult, { required, value } = {}) {
 
   return {
     [EXPLAINED]: true,
+    active: !!active,
     error,
     errors,
     ownError,

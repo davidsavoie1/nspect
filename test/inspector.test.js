@@ -14,6 +14,70 @@ function observeRoot(inspector) {
 }
 
 describe("nspector", () => {
+  it("skips unchanged activation but reapplies a branch default over exceptions", () => {
+    const validate = vi.fn(() => "invalid");
+    const inspector = nspector({ spec: { group: { field: validate } } });
+    const subscriber = vi.fn();
+    inspector.subscribe(subscriber);
+    const current = inspector.inspect({ group: { field: 1 } });
+    validate.mockClear();
+    subscriber.mockClear();
+
+    expect(current("group").activatePath("field", true)).toBe(current);
+    expect(validate).not.toHaveBeenCalled();
+    expect(subscriber).not.toHaveBeenCalled();
+
+    const disabled = current("group").activatePath("field", false);
+    expect(disabled("group").active).toBe(true);
+    const restored = disabled("group").activate(true);
+    expect(restored("group.field").reason).toBe("invalid");
+    expect(validate).toHaveBeenCalledTimes(1);
+  });
+
+  it("inherits branch activation while preserving individual exceptions", () => {
+    const inspector = nspector({
+      latent: true,
+      spec: { children: [() => "first error", () => "second error"] },
+    });
+    const initial = inspector.inspect({ children: [1, 2] });
+    const partial = initial("children").activatePath(0);
+    expect(partial("children.0").reason).toBe("first error");
+    expect(partial("children.1").active).toBe(false);
+
+    const enabled = partial("children").activate();
+    const overridden = enabled("children").activatePath("0", false);
+    expect(overridden("children", 0).active).toBe(false);
+    expect(overridden("children", 0).reason).toBeUndefined();
+    expect(overridden("children", 1).reason).toBe("second error");
+
+    const updated = inspector.inspect({ children: [1, 2, 3] });
+    expect(updated("children.0").active).toBe(false);
+    expect(updated("children.2").active).toBe(true);
+
+    const disabled = updated("children").activate(false);
+    expect(disabled("children.1").active).toBe(false);
+    expect(disabled("children.1").reason).toBeUndefined();
+  });
+
+  it("revalidates an unchanged branch after deactivation and reactivation", () => {
+    const inspector = nspector({
+      latent: true,
+      spec: { children: [() => "invalid"] },
+    });
+    const path = ["children", 0];
+    inspector.inspect({ children: [{}] });
+
+    const first = inspector.activatePath(path, true);
+    expect(first(path).reason).toBe("invalid");
+
+    const inactive = inspector.activatePath(path, false);
+    expect(inactive(path).reason).toBeUndefined();
+
+    const reactivated = inspector.activatePath(path, true);
+    expect(reactivated(path).reason).toBe("invalid");
+    expect(inactive(path).active).toBe(false);
+  });
+
   it("exposes a shallow copy of the inspection alongside direct cursor fields", () => {
     const inspector = nspector({ spec: () => "invalid" });
     const cursor = inspector.inspect(1);
