@@ -116,14 +116,14 @@ export function inspectionReducer(
 
   /* If not a collection, replace value entirely */
   if (!isColl(nextValue)) {
-    const hasChanged = !equal(prevValue, nextValue);
+    const differs = !equal(prevValue, nextValue);
     const metaRes = checkMeta(nextValue);
     const baseReturn = {
       active,
-      changed: hasChanged,
+      differs,
     };
 
-    if (invalidated || hasChanged) {
+    if (invalidated || differs) {
       /* If value did change, return undefined when inactive,
        * invalid meta result if invalid
        * or validate next value. */
@@ -210,16 +210,16 @@ export function inspectionReducer(
             }),
             (subReduced) => {
               const {
-                changed: subChanged,
                 deps: subDeps,
+                differs: subDiffers,
                 res: subRes,
                 value: subValue,
               } = subReduced;
 
               return {
                 ...acc,
-                changed: acc.changed || subChanged,
                 deps: set(k, subDeps, acc.deps),
+                differs: acc.differs || subDiffers,
                 res: set(k, subRes, acc.res),
                 value: set(k, subValue, acc.value),
               };
@@ -233,21 +233,21 @@ export function inspectionReducer(
         value: fromEntries([], nextType),
       }
     ),
-    ({ changed, deps, res, value }) => {
+    ({ differs, deps, res, value }) => {
       const metaRes = checkMeta(value);
       return then(
         !shouldValidate
           ? undefined
           : metaRes !== true
             ? metaRes
-            : invalidated || changed
+            : invalidated || differs
               ? validateOwn(value)
               : getOwn(prevRes),
         (ownRes) => {
           const baseReturn = {
             active,
-            changed,
             deps,
+            differs,
             value,
           };
 
