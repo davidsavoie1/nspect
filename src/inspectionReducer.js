@@ -121,6 +121,10 @@ export function inspectionReducer(
   if (!isColl(nextValue)) {
     const hasChanged = !equal(prevValue, nextValue);
     const metaRes = checkMeta(nextValue);
+    const baseReturn = {
+      active,
+      changed: hasChanged,
+    };
 
     if (invalidated || hasChanged) {
       /* If value did change, return undefined when inactive,
@@ -134,9 +138,7 @@ export function inspectionReducer(
             : validateOwn(nextValue),
 
         (nextRes) => ({
-          active,
-          /* Flag as changed */
-          changed: hasChanged,
+          ...baseReturn,
           deps: ownDeps,
           res: nextRes,
           value: nextValue,
@@ -146,26 +148,23 @@ export function inspectionReducer(
       /* If inactive or not to be validated, return undefined result. */
       if (!isActive || !shouldValidate)
         return {
-          changed: hasChanged,
           ...prevAcc,
-          active,
+          ...baseReturn,
           res: undefined,
         };
 
       /* If meta result is invalid, return as new result. */
       if (metaRes !== true)
         return {
-          changed: hasChanged,
           ...prevAcc,
-          active,
+          ...baseReturn,
           res: metaRes,
         };
 
       /* Otherwise, reuse previous result and accumulator value. */
       return {
-        changed: hasChanged,
         ...prevAcc,
-        active,
+        ...baseReturn,
       };
     }
   }
@@ -248,17 +247,21 @@ export function inspectionReducer(
               ? validateOwn(value)
               : getOwn(prevRes),
         (ownRes) => {
+          const baseReturn = {
+            active,
+            changed,
+            deps,
+            value,
+          };
+
           if (ownDeps) deps[DEPS] = ownDeps;
 
           /* A structured result returned by a combinator already represents
            * the complete result for this node. */
           if (isResult(ownRes)) {
             return {
-              active,
-              changed,
-              deps,
+              ...baseReturn,
               res: ownRes,
-              value,
             };
           }
 
@@ -268,11 +271,8 @@ export function inspectionReducer(
           if (errors.length > 0) res[ERRORS] = errors;
 
           return {
-            active,
-            changed,
-            deps,
+            ...baseReturn,
             res,
-            value,
           };
         }
       );

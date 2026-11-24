@@ -13,6 +13,22 @@ function observeRoot(inspector) {
 }
 
 describe("nspector", () => {
+  it("reports whether the scalar value changed during the current inspection", () => {
+    const inspector = nspector({});
+
+    inspector.inspect(1);
+    expect(inspector.state.changed).toBe(true);
+
+    inspector.inspect(1);
+    expect(inspector.state.changed).toBe(false);
+
+    inspector.inspect(2);
+    expect(inspector.state.changed).toBe(true);
+
+    inspector.inspect(2);
+    expect(inspector.state.changed).toBe(false);
+  });
+
   it.each([
     [true, undefined, false],
     [true, null, false],
