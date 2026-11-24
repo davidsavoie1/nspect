@@ -1,4 +1,5 @@
 import {
+  assertSync,
   entries,
   fromEntries,
   get,
@@ -48,6 +49,14 @@ export function inspect({
     stopEarly,
     value,
   });
+}
+
+/* Return the inspection synchronously or throw if it requires a thenable. */
+export function inspectSync(options) {
+  return assertSync(
+    inspect(options),
+    "inspectSync() cannot return an asynchronous inspection"
+  );
 }
 
 export function inspectSpec({

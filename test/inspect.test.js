@@ -10,12 +10,30 @@ const {
   check,
   conform,
   inspect,
+  inspectSync,
   isValid,
   nilable,
   opt,
   satisfiesRequired,
   spread,
 } = nspect;
+
+describe("inspectSync", () => {
+  it("returns the same result as inspect for synchronous validation", () => {
+    const options = { spec: () => "invalid", value: 1 };
+
+    expect(inspectSync(options)).toEqual(inspect(options));
+  });
+
+  it("throws synchronously when a nested predicate returns a promise", () => {
+    expect(() =>
+      inspectSync({
+        spec: { field: () => Promise.reject(new Error("predicate failed")) },
+        value: { field: 1 },
+      })
+    ).toThrow(TypeError);
+  });
+});
 
 describe("inspect", () => {
   it("stays synchronous when every predicate is synchronous", () => {

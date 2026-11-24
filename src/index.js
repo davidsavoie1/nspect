@@ -4,7 +4,7 @@ export { and } from "./and";
 export { check } from "./check";
 export { conform } from "./conform";
 export { flex, isFlex, unflex } from "./flex";
-export { inspect, inspect as nspect } from "./inspect";
+export { inspect, inspect as nspect, inspectSync } from "./inspect";
 export { inspector, inspector as nspector } from "./inspector";
 export { isValid } from "./isValid";
 export { key } from "./key";
