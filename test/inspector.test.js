@@ -90,6 +90,42 @@ describe("nspector", () => {
     expect(cursor.inspection.valid).toBe(false);
   });
 
+  it("publishes pending validity while retaining the previous errors", async () => {
+    const inspector = nspector({
+      spec: { field: (value) => (value ? Promise.resolve(true) : "required") },
+    });
+    const root = observeRoot(inspector);
+    inspector.inspect({ field: false });
+    const previousError = root()("field").error;
+
+    const inspection = inspector.inspect({ field: true });
+    expect(root().valid).toBeNull();
+    expect(root().pending).toBe(true);
+    expect(root()("field").inspection.valid).toBeNull();
+    expect(root()("field").error).toEqual(previousError);
+
+    await inspection;
+    expect(root().valid).toBe(true);
+    expect(root()("field").error).toBeUndefined();
+  });
+
+  it("keeps validity false after an async inspection rejects", async () => {
+    const error = new Error("validation unavailable");
+    const inspector = nspector({
+      spec: (value) => (value === 2 ? Promise.reject(error) : true),
+    });
+    const root = observeRoot(inspector);
+    inspector.inspect(1);
+    expect(root().valid).toBe(true);
+
+    await expect(inspector.inspect(2)).rejects.toBe(error);
+    expect(root().valid).toBe(false);
+    expect(root().pending).toBeUndefined();
+
+    inspector.inspect(3);
+    expect(root().valid).toBe(true);
+  });
+
   it("reports expiration in inspections at the root and at a field", async () => {
     const inspector = nspector({ spec: { field: async () => true } });
 

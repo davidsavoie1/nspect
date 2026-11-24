@@ -4,7 +4,7 @@ import { inspectionReducer } from "./inspectionReducer";
 import { expandRequired } from "./required";
 import { explain } from "./results";
 import { select } from "./select";
-import { get, getPath, isArr, isFunc, isString, then } from "./util";
+import { get, getPath, isArr, isFunc, isPromise, isString, then } from "./util";
 
 export function inspector({
   latent = false, // Inactive at first, waiting for activation or first submit?
@@ -35,34 +35,45 @@ export function inspector({
     const nextValue = getNextValue();
     const expandedRequired = expandRequired(baseArgs.required, nextValue);
 
-    const newRevision = revision + 1;
-    revision = newRevision;
+    const newRevision = ++revision;
 
-    return then(
-      inspectionReducer({ ...state, value: prevValue }, nextValue, {
+    function complete(reduced) {
+      if (revision !== newRevision) {
+        return createCursor({ ...reduced, expired: true });
+      }
+
+      state = reduced;
+      return publish();
+    }
+
+    function fail(error) {
+      if (revision === newRevision) publish({ valid: false });
+      throw error;
+    }
+
+    let result;
+    try {
+      result = inspectionReducer({ ...state, value: prevValue }, nextValue, {
         prevRootValue: prevValue,
         rootValue: nextValue,
         ...baseArgs,
         required: expandedRequired,
         active,
-      }),
-      (reduced) => {
-        /* If the revision has changed, another validation
-         * has been requested, so the current result should
-         * be invalidated. */
-        if (revision !== newRevision) {
-          return createCursor({ ...reduced, expired: true });
-        }
+      });
+    } catch (error) {
+      return fail(error);
+    }
 
-        state = reduced;
-        return publish();
-      }
-    );
+    if (!isPromise(result)) return complete(result);
+
+    const completion = Promise.resolve(result).then(complete, fail);
+    if (revision === newRevision) publish({ valid: null });
+    return completion;
   }
 
-  function publish() {
+  function publish({ valid } = {}) {
     /* Create a new root cursor */
-    const rootCursor = createCursor(state);
+    const rootCursor = createCursor(state, valid);
 
     /* Save current root cursor so it can be subscribed to */
     publishedCursor = rootCursor;
@@ -175,14 +186,17 @@ export function inspector({
     },
   };
 
-  function createCursor(state, ...path) {
+  function createCursor(state, valid, ...path) {
     const normalizedPath = normalizePaths(path);
 
     function cursor(...subPath) {
-      return createCursor(state, ...normalizedPath, ...subPath);
+      return createCursor(state, valid, ...normalizedPath, ...subPath);
     }
 
     const explainedResult = interpretPath(state, normalizedPath);
+
+    if (valid !== undefined) explainedResult.valid = valid;
+    if (valid === null) explainedResult.pending = true;
 
     if (state.expired) {
       explainedResult.expired = true;
