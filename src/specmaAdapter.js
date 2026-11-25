@@ -1,4 +1,5 @@
 import { inspect } from "./inspect.js";
+import { unwrapKeyReason } from "./key.js";
 import { getMessage } from "./messages.js";
 import { isOpt, opt } from "./opt.js";
 import { checkPred } from "./pred.js";
@@ -57,7 +58,10 @@ function interpretPredAnswer(ans, value) {
     };
   }
 
-  return { valid: false, reason: ans || getMessage("isInvalid") };
+  return {
+    valid: false,
+    reason: unwrapKeyReason(ans) || getMessage("isInvalid"),
+  };
 }
 
 export const util = {

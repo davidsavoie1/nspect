@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { or } from "nspect";
+import { key, or } from "nspect";
 import { validatePred } from "nspect/specma";
 
 describe("Specma validatePred compatibility", () => {
+  it("returns a displayable reason for an invalid key", () => {
+    const result = validatePred(key(() => "invalid key"), 1, undefined, {
+      key: "bad",
+    });
+    expect(result).toEqual({ valid: false, reason: "invalid key" });
+  });
+
   it("adapts a synchronous structured or failure to its first reason", () => {
     const result = validatePred(
       or({ name: () => "first failure" }, { name: () => "second failure" }),
