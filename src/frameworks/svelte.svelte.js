@@ -2,7 +2,11 @@ import { flushSync, untrack } from "svelte";
 import { fromStore, toStore } from "svelte/store";
 import { inspector } from "../inspector.js";
 
-export function createInspector(readDraft, readOptions) {
+export function useInspector(instance) {
+  return instance;
+}
+
+export function useFormInspector(readDraft, readOptions) {
   const current = $derived.by(() => {
     const options = readOptions();
     return untrack(() => inspector(options));
@@ -39,7 +43,7 @@ export function createInspector(readDraft, readOptions) {
       return current.reset();
     },
     submit() {
-      // Run queued draft inspections before starting a potentially async submit.
+      /* Run queued draft inspections before starting a potentially async submit. */
       flushSync();
       return current.submit($state.snapshot(readDraft()));
     },
