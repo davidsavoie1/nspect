@@ -20,6 +20,12 @@ export default defineConfig([
     },
   },
   {
+    files: ["src/**/*.svelte.js"],
+    languageOptions: {
+      globals: { $derived: "readonly", $effect: "readonly", $state: "readonly" },
+    },
+  },
+  {
     name: "nspect:tests",
     files: ["test/**/*.js"],
     extends: [js.configs.recommended],

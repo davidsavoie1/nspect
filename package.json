@@ -33,6 +33,11 @@
       "types": "./src/frameworks/react.d.ts",
       "default": "./src/frameworks/react.js"
     },
+    "./svelte": {
+      "types": "./src/frameworks/svelte.d.ts",
+      "svelte": "./src/frameworks/svelte.svelte.js",
+      "default": "./src/frameworks/svelte.svelte.js"
+    },
     "./vue": {
       "types": "./src/frameworks/vue.d.ts",
       "default": "./src/frameworks/vue.js"
@@ -59,15 +64,24 @@
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.14.0",
     "prettier": "^3.10.1",
+    "svelte": "^5.57.3",
     "vitest": "^5.1.0"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0",
+    "svelte": "^5.0.0",
     "vue": "^3.3.0"
   },
   "peerDependenciesMeta": {
-    "react": { "optional": true },
-    "vue": { "optional": true }
+    "react": {
+      "optional": true
+    },
+    "svelte": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
   },
   "dependencies": {
     "fast-equals": "^6.4.1"
