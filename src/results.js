@@ -119,6 +119,7 @@ export function explain(
     isRequired,
     reason: reasons[0],
     reasons,
+    required,
     result: unwrapKeyReason(inspectResult),
     valid: !invalid,
     value,

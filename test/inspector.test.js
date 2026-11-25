@@ -113,8 +113,9 @@ describe("nspector", () => {
     expect(cursor.inspection.valid).toBe(false);
   });
 
-  it("publishes pending validity while retaining the previous errors", async () => {
+  it("publishes pending validity while retaining the previous errors and presence rules", async () => {
     const inspector = nspector({
+      required: { field: (value) => value === true },
       spec: { field: (value) => (value ? Promise.resolve(true) : "required") },
     });
     const root = observeRoot(inspector);
@@ -126,10 +127,12 @@ describe("nspector", () => {
     expect(root().pending).toBe(true);
     expect(root()("field").inspection.valid).toBeNull();
     expect(root()("field").error).toEqual(previousError);
+    expect(root().required).toEqual({ field: false });
 
     await inspection;
     expect(root().valid).toBe(true);
     expect(root()("field").error).toBeUndefined();
+    expect(root()("field").required).toBe(true);
   });
 
   it("keeps validity false after an async inspection rejects", async () => {
@@ -194,6 +197,14 @@ describe("nspector", () => {
     expect(cursor("first.enabled").isRequired).toBe(true);
     expect(cursor("second.enabled").isRequired).toBe(false);
     expect(cursor("fixed").isRequired).toBe(false);
+    expect(cursor.required).toEqual({
+      first: { enabled: true },
+      second: { enabled: false },
+      fixed: false,
+    });
+    expect(cursor("second").inspection.required).toEqual({ enabled: false });
+    expect(cursor("second.enabled").required).toBe(false);
+    expect(cursor("missing.enabled").required).toBeUndefined();
     expect(resolveEnabled).toHaveBeenCalledTimes(2);
   });
 

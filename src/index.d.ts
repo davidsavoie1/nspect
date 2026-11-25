@@ -47,17 +47,26 @@ export const ALLOW_EMPTY: unique symbol;
 export const ALLOW_NULL: unique symbol;
 export const DEFINED: unique symbol;
 
-export type PresenceRule =
+type PresenceValue =
   | boolean
   | null
   | undefined
   | typeof ALLOW_EMPTY
   | typeof ALLOW_NULL
-  | typeof DEFINED
+  | typeof DEFINED;
+
+export type PresenceRule =
+  | PresenceValue
   | ((value: unknown, getFrom: GetFrom) => PresenceRule)
   | { readonly [key: string]: PresenceRule }
   | readonly PresenceRule[]
   | ReadonlyMap<unknown, PresenceRule>;
+
+export type ExpandedPresenceRule =
+  | PresenceValue
+  | { readonly [key: string]: ExpandedPresenceRule }
+  | readonly ExpandedPresenceRule[]
+  | ReadonlyMap<unknown, ExpandedPresenceRule>;
 
 export interface Rules<T = unknown> {
   spec?: Spec<T>;
@@ -91,6 +100,8 @@ export interface Inspection<T = unknown> {
   ownErrors: InspectionError[];
   ownValid: boolean;
   ownInvalid: boolean;
+  /** Presence rule or subtree after resolving functions and expanding spreads. */
+  readonly required: ExpandedPresenceRule;
   reason: unknown;
   reasons: unknown[];
   result: unknown;
