@@ -165,6 +165,10 @@ export function inspector({
       );
     },
 
+    getSnapshot() {
+      return publishedCursor;
+    },
+
     subscribe(sub) {
       const subscriberId = Symbol();
       subscribers.set(subscriberId, sub);

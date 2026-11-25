@@ -14,6 +14,29 @@ function observeRoot(inspector) {
 }
 
 describe("nspector", () => {
+  it("exposes the published cursor with stable identity between notifications", async () => {
+    const inspector = nspector({ spec: async () => true });
+    const { getSnapshot, subscribe } = inspector;
+    const subscriber = vi.fn((cursor) => expect(getSnapshot()).toBe(cursor));
+    const initial = getSnapshot();
+    const unsubscribe = subscribe(subscriber);
+    expect(getSnapshot()).toBe(initial);
+
+    const completion = inspector.inspect("value");
+    const pending = getSnapshot();
+    expect(pending).not.toBe(initial);
+    expect(pending.pending).toBe(true);
+    expect(getSnapshot()).toBe(pending);
+
+    const settled = await completion;
+    expect(settled).not.toBe(pending);
+    expect(getSnapshot()).toBe(settled);
+    expect(subscriber).toHaveBeenCalledTimes(3);
+    unsubscribe();
+    await inspector.inspect("next");
+    expect(subscriber).toHaveBeenCalledTimes(3);
+  });
+
   it("skips unchanged activation but reapplies a branch default over exceptions", () => {
     const validate = vi.fn(() => "invalid");
     const inspector = nspector({ spec: { group: { field: validate } } });

@@ -176,6 +176,8 @@ export interface Inspector<T = unknown, R = unknown> {
   inspect(value?: T): MaybeAsync<Cursor<T | undefined>>;
   reinspect(): MaybeAsync<Cursor<T | undefined>>;
   reset(): MaybeAsync<Cursor<T | undefined>>;
+  /** Returns the published root cursor, with stable identity until the next publication. */
+  getSnapshot(): Cursor<T | undefined>;
   /** Receives the current cursor immediately and returns an unsubscribe function. */
   subscribe(subscriber: (cursor: Cursor<T | undefined>) => void): () => void;
   submit(value: T): MaybeAsync<Awaited<R> | undefined>;
