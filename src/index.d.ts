@@ -266,6 +266,17 @@ export function addReason<T, Answer, Reason>(
   : unknown extends Answer
     ? MaybeAsync<true | Reason>
     : true | Reason;
+/** Replace every predicate result other than true with reason. */
+export function setReason<Args extends unknown[], Answer, Reason>(
+  predicate: (...args: Args) => Answer,
+  reason: Reason
+): (
+  ...args: Args
+) => Answer extends PromiseLike<unknown>
+  ? PromiseLike<true | Reason>
+  : unknown extends Answer
+    ? MaybeAsync<true | Reason>
+    : true | Reason;
 export function getMessage(
   key: string,
   messages?: Messages

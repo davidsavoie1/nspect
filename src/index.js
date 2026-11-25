@@ -6,7 +6,13 @@ export { inspect, inspect as nspect, inspectSync } from "./inspect.js";
 export { inspector, inspector as nspector } from "./inspector.js";
 export { isValid } from "./isValid.js";
 export { key } from "./key.js";
-export { addReason, getMessage, getMessages, setMessages } from "./messages.js";
+export {
+  addReason,
+  getMessage,
+  getMessages,
+  setMessages,
+  setReason,
+} from "./messages.js";
 export { isOpt, nilable, opt } from "./opt.js";
 export { or } from "./or.js";
 export { getPred } from "./pred.js";
