@@ -125,14 +125,40 @@ export interface Cursor<T = unknown, Root = T> extends CursorInspection<T> {
   activatePath(path: unknown, active?: boolean): MaybeAsync<Cursor<Root>>;
 }
 
-export interface InspectorOptions<T = unknown, R = unknown> extends Rules<T> {
+interface InspectorBaseOptions<T, R> extends Rules<T> {
   latent?: boolean;
-  submit?: (value: Projected<T>, inspector: Inspector<T, R>) => R;
   onSubmitPrevented?: (
     cursor: Cursor<T | undefined>,
     inspector: Inspector<T, R>
   ) => void;
 }
+
+type SubmitHandler<T, R, Value> = (
+  value: Value,
+  inspector: Inspector<T, R>
+) => R;
+
+type ProjectedSubmitOptions<T, R> = InspectorBaseOptions<T, R> & {
+  /** By default, submit receives the value projected through selection. */
+  selectOnSubmit?: true;
+  submit?: SubmitHandler<T, R, Projected<T> | undefined>;
+};
+
+type OriginalSubmitOptions<T, R> = InspectorBaseOptions<T, R> & {
+  /** Pass the original value to submit. Validation still uses selection. */
+  selectOnSubmit: false;
+  submit?: SubmitHandler<T, R, T>;
+};
+
+type DynamicSubmitOptions<T, R> = InspectorBaseOptions<T, R> & {
+  selectOnSubmit: boolean;
+  submit?: SubmitHandler<T, R, T | Projected<T> | undefined>;
+};
+
+export type InspectorOptions<T = unknown, R = unknown> =
+  | ProjectedSubmitOptions<T, R>
+  | OriginalSubmitOptions<T, R>
+  | DynamicSubmitOptions<T, R>;
 
 export interface Inspector<T = unknown, R = unknown> {
   readonly result: unknown;
@@ -155,6 +181,15 @@ export interface Inspector<T = unknown, R = unknown> {
   submit(value: T): MaybeAsync<Awaited<R> | undefined>;
 }
 
+export function inspector<T = unknown, R = unknown>(
+  options: OriginalSubmitOptions<T, R>
+): Inspector<T, R>;
+export function inspector<T = unknown, R = unknown>(
+  options: ProjectedSubmitOptions<T, R>
+): Inspector<T, R>;
+export function inspector<T = unknown, R = unknown>(
+  options: DynamicSubmitOptions<T, R>
+): Inspector<T, R>;
 export function inspector<T = unknown, R = unknown>(
   options: InspectorOptions<T, R>
 ): Inspector<T, R>;

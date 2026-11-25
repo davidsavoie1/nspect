@@ -19,10 +19,12 @@ import {
  * immediately, then receive updates as inspections start and settle.
  */
 export function inspector({
-  latent = false, // Inactive at first, waiting for activation or first submit?
   required,
   selection,
   spec,
+  //
+  latent = false, // Inactive at first, waiting for activation or first submit?
+  selectOnSubmit = true, // Should `selection` be applied to submitted value?
   //
   onSubmitPrevented, // (cursor, inspector) Function to call when submit inspection failed
   submit, // (value, inspector) Function to call after a successful inspection
@@ -190,7 +192,9 @@ export function inspector({
         ),
         (cursor) => {
           if (cursor.valid && !cursor.expired) {
-            const valueToSubmit = select(selection, newValue);
+            const valueToSubmit = selectOnSubmit
+              ? select(selection, newValue)
+              : newValue;
 
             return submit(valueToSubmit, this);
           } else {

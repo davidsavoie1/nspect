@@ -295,6 +295,38 @@ describe("nspector", () => {
     expect(submit).toHaveBeenCalledWith(undefined, inspector);
   });
 
+  it.each([undefined, true, false])(
+    "uses selectOnSubmit=%s only for the submitted value",
+    (selectOnSubmit) => {
+      const value = { field: 2, metadata: "keep me" };
+      const submit = vi.fn();
+      const onSubmitPrevented = vi.fn();
+      const inspector = nspector({
+        selection: { field: true },
+        selectOnSubmit,
+        spec: {
+          field: (field) => field > 0 || "must be positive",
+          metadata: () => "outside the selection",
+        },
+        submit,
+        onSubmitPrevented,
+      });
+
+      inspector.submit({ ...value, field: 0 });
+      expect(submit).not.toHaveBeenCalled();
+      expect(onSubmitPrevented).toHaveBeenCalledOnce();
+
+      inspector.submit(value);
+      expect(submit).toHaveBeenCalledOnce();
+      expect(submit.mock.calls[0][1]).toBe(inspector);
+      if (selectOnSubmit === false) {
+        expect(submit.mock.calls[0][0]).toBe(value);
+      } else {
+        expect(submit.mock.calls[0][0]).toEqual({ field: 2 });
+      }
+    }
+  );
+
   it("revalidates structured or dependencies across inspections", async () => {
     const inspector = nspector({
       spec: {
