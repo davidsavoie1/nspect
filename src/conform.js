@@ -1,5 +1,5 @@
-import { inspect } from "./inspect";
-import { then } from "./util";
+import { inspect } from "./inspect.js";
+import { then } from "./util.js";
 
 /* Inspect value and return value if valid, throw result if invalid. */
 export function conform({
@@ -23,7 +23,7 @@ export function conform({
 
 function interpretConform(result) {
   if (result.valid === true) return result.value;
-  const error = new Error(result.error.message);
-  error.details = result.error;
-  throw error;
+  throw Object.assign(new Error(result.error.message), {
+    details: result.error,
+  });
 }

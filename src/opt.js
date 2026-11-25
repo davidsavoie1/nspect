@@ -1,5 +1,5 @@
 import { OPTIONAL } from "./constants.js";
-import { flex } from "./flex";
+import { flex } from "./flex.js";
 
 /** Mark a rule in place so it does not require the value to be present. */
 export function opt(selection = {}) {

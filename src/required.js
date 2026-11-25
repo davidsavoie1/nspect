@@ -1,6 +1,6 @@
-import { OPTIONAL } from "./constants";
-import { getMessage } from "./messages";
-import { isOpt } from "./opt";
+import { OPTIONAL } from "./constants.js";
+import { getMessage } from "./messages.js";
+import { isOpt } from "./opt.js";
 import {
   assertSync,
   get,
@@ -10,8 +10,8 @@ import {
   keys,
   newColl,
   setInPlace,
-} from "./util";
-import { getSpread } from "./spreadHelpers";
+} from "./util.js";
+import { getSpread } from "./spreadHelpers.js";
 
 export const ALLOW_EMPTY = Symbol("ALLOW_EMPTY"); // "" accepted
 export const DEFINED = Symbol("DEFINED"); // null or "" accepted

@@ -1,7 +1,7 @@
-import { ERRORS, EXPLAINED, RESULT } from "./constants";
-import { isKeyReason, unwrapKeyReason } from "./key";
-import { hasRequiredRule } from "./required";
-import { get, isColl, isString } from "./util";
+import { ERRORS, EXPLAINED, RESULT } from "./constants.js";
+import { isKeyReason, unwrapKeyReason } from "./key.js";
+import { hasRequiredRule } from "./required.js";
+import { get, isColl, isString } from "./util.js";
 
 /* Mark a structured inspection result returned through a predicate. */
 export function tagAsResult(result) {
@@ -87,7 +87,10 @@ export function enhanceError(err) {
   };
 }
 
-export function explain(inspectResult, { active, required, value } = {}) {
+export function explain(
+  inspectResult,
+  { active = undefined, required = undefined, value = undefined } = {}
+) {
   if (inspectResult?.[EXPLAINED]) return inspectResult;
 
   const errors = getErrors(inspectResult, value);

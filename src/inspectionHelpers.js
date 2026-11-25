@@ -1,9 +1,16 @@
 import equal from "fast-deep-equal/es6/index.js";
-import { getFromValue, isColl, isFunc, isPromise, then, typeOf } from "./util";
-import { DEPS, DEPS_SEPARATOR, VALID } from "./constants";
-import { checkPred } from "./pred";
-import { getMessage } from "./messages";
-import { explain, isResult } from "./results";
+import {
+  getFromValue,
+  isColl,
+  isFunc,
+  isPromise,
+  then,
+  typeOf,
+} from "./util.js";
+import { DEPS, DEPS_SEPARATOR, VALID } from "./constants.js";
+import { checkPred } from "./pred.js";
+import { getMessage } from "./messages.js";
+import { explain, isResult } from "./results.js";
 
 export function anyDepChanged({ deps, path, prevRootValue, rootValue }) {
   const relPaths = depsToRelPaths(deps);

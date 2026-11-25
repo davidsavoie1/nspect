@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-const { check, conform, select, validate } = require("nspect/specma");
+import { check, conform, select, validate } from "nspect/specma";
 
 it("reports a nested Specma failure and formats its path", () => {
   const spec = { name: () => "too short" };

@@ -1,9 +1,9 @@
-import { OR } from "./constants";
-import { isFlex } from "./flex";
-import { inspectSpec } from "./inspect";
-import { checkPred } from "./pred";
-import { isInspectionValid, tagAsResult } from "./results";
-import { isFunc, isPromise, isSpec, then } from "./util";
+import { OR } from "./constants.js";
+import { isFlex } from "./flex.js";
+import { inspectSpec } from "./inspect.js";
+import { checkPred } from "./pred.js";
+import { isInspectionValid, tagAsResult } from "./results.js";
+import { isFunc, isPromise, isSpec, then } from "./util.js";
 
 /* Combine multiple specs into a single predicate. Evaluate all alternatives
  * concurrently, return `true` as soon as one is valid or preserve the first

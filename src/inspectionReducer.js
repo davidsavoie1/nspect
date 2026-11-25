@@ -1,5 +1,5 @@
-import equal from "fast-deep-equal/es6";
-import { childActivation, isNodeActive } from "./activation";
+import equal from "fast-deep-equal/es6/index.js";
+import { childActivation, isNodeActive } from "./activation.js";
 import {
   entries,
   fromEntries,
@@ -13,32 +13,43 @@ import {
   setInPlace,
   then,
   typeOf,
-} from "./util";
-import { DEPS, DEPS_SEPARATOR, ERRORS, OWN } from "./constants";
-import { unflex } from "./flex";
-import { getPred } from "./pred";
-import { createRequiredPred, hasRequiredRule } from "./required";
-import { flatMapErrors, isResult, tagAsResult } from "./results";
-import { getSpread } from "./spreadHelpers";
+} from "./util.js";
+import { DEPS, DEPS_SEPARATOR, ERRORS, OWN } from "./constants.js";
+import { unflex } from "./flex.js";
+import { getPred } from "./pred.js";
+import { createRequiredPred, hasRequiredRule } from "./required.js";
+import { flatMapErrors, isResult, tagAsResult } from "./results.js";
+import { getSpread } from "./spreadHelpers.js";
 import {
   anyDepChanged,
   combineSyncPreds,
   createCollTypePred,
   validatePred,
-} from "./inspectionHelpers";
+} from "./inspectionHelpers.js";
 
+/**
+ * @typedef {object} InspectionState
+ * @property {*} [active]
+ * @property {*} [deps]
+ * @property {boolean} [differs]
+ * @property {*} [required]
+ * @property {*} [res]
+ * @property {*} [value]
+ */
+
+/** @returns {InspectionState | PromiseLike<InspectionState>} */
 export function inspectionReducer(
   prevAcc = {},
   nextValue,
   {
-    active,
-    key,
+    active = undefined,
+    key = undefined,
     path = [],
-    prevRootValue,
-    required,
-    rootValue,
+    prevRootValue = undefined,
+    required = undefined,
+    rootValue = undefined,
     selection = true,
-    spec: specArg,
+    spec: specArg = undefined,
   } = {}
 ) {
   /* PREPARATION */

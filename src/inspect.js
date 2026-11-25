@@ -12,32 +12,32 @@ import {
   then,
   thenAll,
   typeOf,
-} from "./util";
-import { ERRORS, OWN } from "./constants";
-import { unflex } from "./flex";
-import { unwrapKeyReason } from "./key";
-import { getPred } from "./pred";
+} from "./util.js";
+import { ERRORS, OWN } from "./constants.js";
+import { unflex } from "./flex.js";
+import { unwrapKeyReason } from "./key.js";
+import { getPred } from "./pred.js";
 import {
   createRequiredPred,
   expandRequired,
   hasRequiredRule,
-} from "./required";
-import { explain, flatMapErrors, isResult } from "./results";
-import { select } from "./select";
-import { getSpread } from "./spreadHelpers";
+} from "./required.js";
+import { explain, flatMapErrors, isResult } from "./results.js";
+import { select } from "./select.js";
+import { getSpread } from "./spreadHelpers.js";
 import {
   combineSyncPreds,
   createCollTypePred,
   validatePred,
-} from "./inspectionHelpers";
+} from "./inspectionHelpers.js";
 
 /**
  * Inspect a value without retaining state between calls. A synchronous spec
  * returns its inspection directly; asynchronous predicates may defer it.
  */
 export function inspect({
-  required,
-  selection,
+  required = undefined,
+  selection = undefined,
   spec,
   stopEarly = false, // Should validation stop as soon as an error is encountered,
   value,
@@ -65,14 +65,14 @@ export function inspectSync(options) {
 
 export function inspectSpec({
   explained = false, // Should result be explained
-  key,
+  key = undefined,
   path = [],
-  required,
-  rootValue,
+  required = undefined,
+  rootValue = undefined,
   selection = true,
-  spec: specArg,
+  spec: specArg = undefined,
   stopEarly = false, // Should validation stop as soon as an error is encountered,
-  value,
+  value = undefined,
 } = {}) {
   /* PREPARATION */
   const spec = unflex(specArg, value, getFrom);

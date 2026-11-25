@@ -1,6 +1,6 @@
-import { inspect } from "./inspect";
-import { getMessage } from "./messages";
-import { then } from "./util";
+import { inspect } from "./inspect.js";
+import { getMessage } from "./messages.js";
+import { then } from "./util.js";
 
 /* Inspect value and return true if valid, first error if invalid.
  * Stop early, since only the first error is returned. */

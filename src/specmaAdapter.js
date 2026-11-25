@@ -1,8 +1,8 @@
-import { inspect } from "./inspect";
-import { validatePredSpecma } from "./inspectionHelpers";
-import { getMessage } from "./messages";
-import { isOpt, opt } from "./opt";
-import { getSpread, setSpread } from "./spreadHelpers";
+import { inspect } from "./inspect.js";
+import { validatePredSpecma } from "./inspectionHelpers.js";
+import { getMessage } from "./messages.js";
+import { isOpt, opt } from "./opt.js";
+import { getSpread, setSpread } from "./spreadHelpers.js";
 import {
   entries,
   fromMap,
@@ -16,15 +16,15 @@ import {
   set,
   then,
   typeOf,
-} from "./util";
+} from "./util.js";
 
-export { and } from "./and";
-export { key } from "./key";
-export { getMessage, setMessages } from "./messages";
-export { isOpt, opt } from "./opt";
-export { or } from "./or";
-export { getPred } from "./pred";
-export { spread } from "./spread";
+export { and } from "./and.js";
+export { key } from "./key.js";
+export { getMessage, setMessages } from "./messages.js";
+export { isOpt, opt } from "./opt.js";
+export { or } from "./or.js";
+export { getPred } from "./pred.js";
+export { spread } from "./spread.js";
 export { getSpread };
 export { validatePredSpecma as validatePred };
 
@@ -125,7 +125,7 @@ const noop = () => {};
 export function validate(
   spec,
   input,
-  { messages, required, selection } = {},
+  { messages = undefined, required = undefined, selection = undefined } = {},
   cb = noop
 ) {
   /* Project first so cross-field predicates see the same value that is returned. */
@@ -231,9 +231,7 @@ export function conform(spec, value, options, cb) {
   return run(
     (result) => {
       if (result.valid) return result.value;
-      const error = new Error(message(result));
-      error.details = result;
-      throw error;
+      throw Object.assign(new Error(message(result)), { details: result });
     },
     spec,
     value,

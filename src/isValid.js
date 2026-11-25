@@ -1,5 +1,5 @@
-import { inspect } from "./inspect";
-import { then } from "./util";
+import { inspect } from "./inspect.js";
+import { then } from "./util.js";
 
 /* Inspect value and return if valid.
  * Stop early, since only the first error is returned. */

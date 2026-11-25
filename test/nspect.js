@@ -1,5 +1,3 @@
-import { createRequire } from "node:module";
+import * as nspect from "nspect";
 
-const require = createRequire(import.meta.url);
-
-export default require("../dist/nspect.cjs");
+export default nspect;

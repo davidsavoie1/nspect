@@ -1,5 +1,5 @@
-import { FLEX } from "./constants";
-import { assertSync, isFunc } from "./util";
+import { FLEX } from "./constants.js";
+import { assertSync, isFunc } from "./util.js";
 
 /* A flex spec definition function is one that returns a normal one
  * based on the value to verify. */

@@ -12,7 +12,9 @@ export const isColl = (x) => ["array", "map", "object"].includes(typeOf(x));
 export const isFunc = (x) => typeof x === "function";
 export const isNil = (x) => [null, undefined].includes(x);
 export const isNum = isType("number");
-export const isPromise = (x) => x && isFunc(x.then);
+/** @template T @param {T | PromiseLike<T>} x @returns {x is PromiseLike<T>} */
+export const isPromise = (x) =>
+  x && isFunc(/** @type {PromiseLike<T>} */ (x).then);
 export const isSpec = (x) => isFunc(x) || isColl(x);
 
 export function assertSync(value, message) {
@@ -207,10 +209,10 @@ export function getOwn(value) {
  *
  * @template T, R
  * @param {T | PromiseLike<T>} maybePromise
- * @param {(value: T, isAsync: boolean) => R | PromiseLike<R>} [fn]
+ * @param {(value: T, isAsync: boolean) => R | PromiseLike<R>} fn
  * @returns {R | PromiseLike<R>}
  */
-export function then(maybePromise, fn = NOOP) {
+export function then(maybePromise, fn) {
   if (isPromise(maybePromise))
     return maybePromise.then((value) => fn(value, true));
 
@@ -226,13 +228,13 @@ export function then(maybePromise, fn = NOOP) {
  *
  * @template T, R
  * @param {Array<T | PromiseLike<T>>} maybePromises
- * @param {(values: T[], isAsync: boolean) => R | PromiseLike<R>} [fn]
+ * @param {(values: T[], isAsync: boolean) => R | PromiseLike<R>} fn
  * @returns {R | PromiseLike<R>}
  */
-export function thenAll(maybePromises = [], fn = NOOP) {
+export function thenAll(maybePromises = [], fn) {
   if (maybePromises.some(isPromise)) {
     return Promise.all(maybePromises).then((value) => fn(value, true));
   }
 
-  return fn(maybePromises, false);
+  return fn(/** @type {T[]} */ (maybePromises), false);
 }

@@ -1,5 +1,5 @@
-import { getSpread } from "./spreadHelpers";
-import { entries, fromEntries, isColl, newColl } from "./util";
+import { getSpread } from "./spreadHelpers.js";
+import { entries, fromEntries, isColl, newColl } from "./util.js";
 
 /**
  * Project a value recursively. An omitted selection keeps the whole value,

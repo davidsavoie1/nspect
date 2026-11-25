@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "checkJs": true,
+    "module": "nodenext",
+    "noEmit": true,
+    "strict": false,
+    "types": []
+  },
+  // Include entry points explicitly so sibling declarations don't shadow them.
+  "files": ["src/index.js", "src/specmaAdapter.js"],
+  "include": ["src/**/*.js", "src/**/*.d.ts"]
+}

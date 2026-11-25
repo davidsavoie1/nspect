@@ -1,6 +1,6 @@
-import { KEY_REASON } from "./constants";
-import { checkPred } from "./pred";
-import { isFunc, then } from "./util";
+import { KEY_REASON } from "./constants.js";
+import { checkPred } from "./pred.js";
+import { isFunc, then } from "./util.js";
 
 /* Create a predicate that will check a value's key
  * instead of the value itself. */

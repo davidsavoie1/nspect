@@ -1,5 +1,9 @@
 # Changelog
 
+## NEXT
+
+- Publish `nspect` and `nspect/specma` as native ES modules with TypeScript declarations. The package no longer ships separate CommonJS bundles.
+
 ## [0.0.5] - 2024-03-29
 
 ### Break

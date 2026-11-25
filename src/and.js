@@ -1,8 +1,8 @@
-import { AND } from "./constants";
-import { flex, isFlex, unflex } from "./flex";
-import { isOpt, opt } from "./opt";
-import { checkPred, getPred, setPred } from "./pred";
-import { getSpread, setSpread } from "./spreadHelpers";
+import { AND } from "./constants.js";
+import { flex, isFlex, unflex } from "./flex.js";
+import { isOpt, opt } from "./opt.js";
+import { checkPred, getPred, setPred } from "./pred.js";
+import { getSpread, setSpread } from "./spreadHelpers.js";
 import {
   get,
   isColl,
@@ -12,7 +12,7 @@ import {
   newColl,
   setInPlace,
   typeOf,
-} from "./util";
+} from "./util.js";
 
 /* Combine multiple specs together, merging all the predicate functions
  * in a single one and reducing collections in a single one where each

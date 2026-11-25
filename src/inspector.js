@@ -1,10 +1,18 @@
-import equal from "fast-deep-equal/es6";
-import { childActivation, isNodeActive, setActivation } from "./activation";
-import { inspectionReducer } from "./inspectionReducer";
-import { expandRequired } from "./required";
-import { explain } from "./results";
-import { select } from "./select";
-import { get, getPath, isArr, isFunc, isPromise, isString, then } from "./util";
+import equal from "fast-deep-equal/es6/index.js";
+import { childActivation, isNodeActive, setActivation } from "./activation.js";
+import { inspectionReducer } from "./inspectionReducer.js";
+import { expandRequired } from "./required.js";
+import { explain } from "./results.js";
+import { select } from "./select.js";
+import {
+  get,
+  getPath,
+  isArr,
+  isFunc,
+  isPromise,
+  isString,
+  then,
+} from "./util.js";
 
 /**
  * Create a stateful inspector. Subscribers receive the current cursor
@@ -51,6 +59,7 @@ export function inspector({
       return publish();
     }
 
+    /** @returns {never} */
     function fail(error) {
       if (revision === newRevision) publish({ valid: false });
       throw error;
@@ -77,7 +86,7 @@ export function inspector({
     return completion;
   }
 
-  function publish({ valid } = {}) {
+  function publish({ valid = undefined } = {}) {
     /* Create a new root cursor */
     const rootCursor = createCursor(state, valid);
 
@@ -208,7 +217,7 @@ export function inspector({
       explainedResult.expired = true;
     }
 
-    attachProperties(cursor, explainedResult);
+    const explainedCursor = Object.assign(cursor, explainedResult);
 
     /* Add an `inspection` getter */
     Object.defineProperty(cursor, "inspection", {
@@ -223,7 +232,7 @@ export function inspector({
       return activatePath(normalizedPath, newActive);
     };
 
-    return cursor;
+    return explainedCursor;
   }
 }
 
@@ -263,9 +272,4 @@ function normalizePaths(path) {
   if (isArr(path)) return path.flatMap(normalizePaths);
   if (isString(path)) return path.split(".");
   return path;
-}
-
-/* Mutate `target` by attaching provided properties. */
-function attachProperties(target, properties = {}) {
-  Object.entries(properties).forEach(([k, v]) => (target[k] = v));
 }
