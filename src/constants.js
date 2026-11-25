@@ -11,6 +11,4 @@ export const PRED = Symbol("PRED");
 export const RESULT = Symbol("RESULT");
 export const SPREAD = Symbol("SPREAD");
 
-export const VALID = { valid: true, promise: Promise.resolve({ valid: true }) };
-
 export const DEPS_SEPARATOR = "|";

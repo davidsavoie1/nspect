@@ -1,7 +1,8 @@
 import { inspect } from "./inspect.js";
-import { validatePredSpecma } from "./inspectionHelpers.js";
 import { getMessage } from "./messages.js";
 import { isOpt, opt } from "./opt.js";
+import { checkPred } from "./pred.js";
+import { explain, isResult } from "./results.js";
 import { getSpread, setSpread } from "./spreadHelpers.js";
 import {
   entries,
@@ -26,7 +27,38 @@ export { or } from "./or.js";
 export { getPred } from "./pred.js";
 export { spread } from "./spread.js";
 export { getSpread };
-export { validatePredSpecma as validatePred };
+const VALID = { valid: true, promise: Promise.resolve({ valid: true }) };
+
+export function validatePred(pred, value, getFrom, options) {
+  if (!pred) return interpretPredAnswer(true, value);
+  const ans = checkPred(pred, value, getFrom, options);
+  return interpretPredAnswer(ans, value);
+}
+
+function interpretPredAnswer(ans, value) {
+  if (isResult(ans)) {
+    const inspection = explain(ans, { value });
+    if (inspection.valid) return VALID;
+
+    return {
+      valid: false,
+      reason: inspection.error?.reason ?? getMessage("isInvalid"),
+    };
+  }
+
+  if (ans === true) return VALID;
+
+  if (isPromise(ans)) {
+    return {
+      valid: null,
+      promise: ans.then((promisedAns) => {
+        return interpretPredAnswer(promisedAns, value);
+      }),
+    };
+  }
+
+  return { valid: false, reason: ans || getMessage("isInvalid") };
+}
 
 export const util = {
   entries,

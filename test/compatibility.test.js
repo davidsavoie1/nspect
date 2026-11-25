@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import nspect from "./nspect.js";
-
-const { or, validatePred } = nspect;
+import { or } from "nspect";
+import { validatePred } from "nspect/specma";
 
 describe("Specma validatePred compatibility", () => {
   it("adapts a synchronous structured or failure to its first reason", () => {

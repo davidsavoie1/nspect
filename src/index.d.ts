@@ -266,15 +266,3 @@ export function getMessage(
 ): string | undefined;
 export function getMessages(): Messages;
 export function setMessages(messages?: Messages): void;
-
-export type PredicateValidation =
-  | { valid: true; promise: Promise<{ valid: true }> }
-  | { valid: false; reason: unknown }
-  | { valid: null; promise: PromiseLike<PredicateValidation> };
-
-export function validatePred<T>(
-  predicate: Predicate<T> | null | undefined,
-  value: T,
-  getFrom?: GetFrom,
-  options?: PredicateContext
-): PredicateValidation;

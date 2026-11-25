@@ -3,14 +3,11 @@ import {
   getFromValue,
   isColl,
   isFunc,
-  isPromise,
   then,
   typeOf,
 } from "./util.js";
-import { DEPS, DEPS_SEPARATOR, VALID } from "./constants.js";
+import { DEPS, DEPS_SEPARATOR } from "./constants.js";
 import { checkPred } from "./pred.js";
-import { getMessage } from "./messages.js";
-import { explain, isResult } from "./results.js";
 
 export function anyDepChanged({ deps, path, prevRootValue, rootValue }) {
   const relPaths = depsToRelPaths(deps);
@@ -56,35 +53,4 @@ export function validatePred(value, { getFrom, pred, ...options }) {
   return then(checkPred(pred, value, getFrom, options), (res) =>
     res === true ? undefined : res
   );
-}
-
-export function validatePredSpecma(pred, value, getFrom, options) {
-  if (!pred) return interpretPredAnswer(true, value);
-  const ans = checkPred(pred, value, getFrom, options);
-  return interpretPredAnswer(ans, value);
-}
-
-function interpretPredAnswer(ans, value) {
-  if (isResult(ans)) {
-    const inspection = explain(ans, { value });
-    if (inspection.valid) return VALID;
-
-    return {
-      valid: false,
-      reason: inspection.error?.reason ?? getMessage("isInvalid"),
-    };
-  }
-
-  if (ans === true) return VALID;
-
-  if (isPromise(ans)) {
-    return {
-      valid: null,
-      promise: ans.then((promisedAns) => {
-        return interpretPredAnswer(promisedAns, value);
-      }),
-    };
-  }
-
-  return { valid: false, reason: ans || getMessage("isInvalid") };
 }

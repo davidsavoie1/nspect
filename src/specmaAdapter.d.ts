@@ -1,8 +1,10 @@
 import type {
+  GetFrom,
   MaybeAsync,
   Messages,
   Path,
   Predicate,
+  PredicateContext,
   Projected,
   Selection,
   Spec,
@@ -19,8 +21,19 @@ export {
   or,
   setMessages,
   spread,
-  validatePred,
 } from "./index.js";
+
+export type PredicateValidation =
+  | { valid: true; promise: Promise<{ valid: true }> }
+  | { valid: false; reason: unknown }
+  | { valid: null; promise: PromiseLike<PredicateValidation> };
+
+export function validatePred<T>(
+  predicate: Predicate<T> | null | undefined,
+  value: T,
+  getFrom?: GetFrom,
+  options?: PredicateContext
+): PredicateValidation;
 
 export type LegacyRequired =
   | boolean

@@ -1,5 +1,3 @@
-import { validatePredSpecma } from "./inspectionHelpers.js";
-
 export { and } from "./and.js";
 export { check } from "./check.js";
 export { conform } from "./conform.js";
@@ -21,7 +19,3 @@ export {
 export { select } from "./select.js";
 export { spread } from "./spread.js";
 export { getSpread } from "./spreadHelpers.js";
-
-/* For retrocompatibility with Svelte-Specma `configure(specmaFns)`.
- * Particularly useful for progressive migration to Nspect. */
-export { validatePredSpecma as validatePred };
