@@ -1,4 +1,4 @@
-import equal from "fast-deep-equal/es6/index.js";
+import { equal } from "./equal.js";
 import { childActivation, isNodeActive, setActivation } from "./activation.js";
 import { inspectionReducer } from "./inspectionReducer.js";
 import { expandRequired } from "./required.js";
