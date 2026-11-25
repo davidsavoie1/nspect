@@ -207,6 +207,17 @@ export function getSpread(collection: unknown): unknown;
 export function getPred<T extends Predicate>(spec: T): T;
 export function getPred(spec: unknown): Predicate | false | null | undefined;
 export type Messages = Record<string, string>;
+/** Adapts a unary predicate into a spec that returns true or a failure reason. */
+export function addReason<T, Answer, Reason>(
+  predicate: (value: T) => Answer,
+  reason: Reason
+): (
+  value: T
+) => Answer extends PromiseLike<unknown>
+  ? PromiseLike<true | Reason>
+  : unknown extends Answer
+    ? MaybeAsync<true | Reason>
+    : true | Reason;
 export function getMessage(
   key: string,
   messages?: Messages
