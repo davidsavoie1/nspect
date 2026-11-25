@@ -121,14 +121,6 @@ export function inspector({
   }
 
   return {
-    get result() {
-      return state.res;
-    },
-
-    get state() {
-      return state;
-    },
-
     activate(newActive = true) {
       return activatePath([], newActive);
     },

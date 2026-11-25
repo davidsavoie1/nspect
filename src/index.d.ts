@@ -161,12 +161,6 @@ export type InspectorOptions<T = unknown, R = unknown> =
   | DynamicSubmitOptions<T, R>;
 
 export interface Inspector<T = unknown, R = unknown> {
-  readonly result: unknown;
-  readonly state: Readonly<{
-    value?: T;
-    required?: PresenceRule;
-    res?: unknown;
-  }>;
   activate(active?: boolean): MaybeAsync<Cursor<T | undefined>>;
   activatePath(
     path: unknown,

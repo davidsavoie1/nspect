@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import nspect from "./nspect.js";
 
-const { ALLOW_EMPTY, ALLOW_NULL, DEFINED, getSpread, nspector, or, spread } =
+const { ALLOW_EMPTY, ALLOW_NULL, DEFINED, nspector, or, spread } =
   nspect;
 
 function observeRoot(inspector) {
@@ -187,43 +187,40 @@ describe("nspector", () => {
     const required = spread({ enabled: resolveEnabled }, { fixed: false });
     const inspector = nspector({ required });
 
-    inspector.inspect({ first: { enabled: true }, second: {} });
-
-    expect(resolveEnabled).toHaveBeenCalledTimes(2);
-    expect(inspector.state.required).toMatchObject({
+    const cursor = inspector.inspect({
       first: { enabled: true },
-      second: { enabled: false },
+      second: {},
     });
-    expect(inspector.state.required).toHaveProperty("fixed");
-    expect(getSpread(inspector.state.required)).toBeUndefined();
+    expect(cursor("first.enabled").isRequired).toBe(true);
+    expect(cursor("second.enabled").isRequired).toBe(false);
+    expect(cursor("fixed").isRequired).toBe(false);
+    expect(resolveEnabled).toHaveBeenCalledTimes(2);
   });
 
   it("re-expands required functions for each inspection", () => {
     const resolveRequired = vi.fn((value) => value > 0);
     const inspector = nspector({ required: resolveRequired });
 
-    inspector.inspect(1);
-    expect(inspector.state.required).toBe(true);
-
-    inspector.inspect(0);
-    expect(inspector.state.required).toBe(false);
+    expect(inspector.inspect(1).isRequired).toBe(true);
+    expect(inspector.inspect(0).isRequired).toBe(false);
     expect(resolveRequired).toHaveBeenCalledTimes(2);
   });
 
-  it("reports whether the scalar value differs from the previous inspection", () => {
-    const inspector = nspector({});
+  it("revalidates a scalar only when its value changes", () => {
+    const spec = vi.fn(() => true);
+    const inspector = nspector({ spec });
 
     inspector.inspect(1);
-    expect(inspector.state.differs).toBe(true);
+    expect(spec).toHaveBeenCalledTimes(1);
 
     inspector.inspect(1);
-    expect(inspector.state.differs).toBe(false);
+    expect(spec).toHaveBeenCalledTimes(1);
 
     inspector.inspect(2);
-    expect(inspector.state.differs).toBe(true);
+    expect(spec).toHaveBeenCalledTimes(2);
 
     inspector.inspect(2);
-    expect(inspector.state.differs).toBe(false);
+    expect(spec).toHaveBeenCalledTimes(2);
   });
 
   it.each([
