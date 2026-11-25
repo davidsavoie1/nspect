@@ -6,6 +6,10 @@ import { explain } from "./results";
 import { select } from "./select";
 import { get, getPath, isArr, isFunc, isPromise, isString, then } from "./util";
 
+/**
+ * Create a stateful inspector. Subscribers receive the current cursor
+ * immediately, then receive updates as inspections start and settle.
+ */
 export function inspector({
   latent = false, // Inactive at first, waiting for activation or first submit?
   required,
@@ -30,7 +34,7 @@ export function inspector({
   let revision = 0;
 
   function inspect(getPrevValue, getNextValue) {
-    /* Ensure the last inspection promise has resolved before inspecting. */
+    /* Compare with the last committed value, even if another run is pending. */
     const prevValue = getPrevValue();
     const nextValue = getNextValue();
     const expandedRequired = expandRequired(baseArgs.required, nextValue);
@@ -38,6 +42,7 @@ export function inspector({
     const newRevision = ++revision;
 
     function complete(reduced) {
+      /* Callers can still read an older result, but it cannot update subscribers. */
       if (revision !== newRevision) {
         return createCursor({ ...reduced, expired: true });
       }
@@ -67,6 +72,7 @@ export function inspector({
     if (!isPromise(result)) return complete(result);
 
     const completion = Promise.resolve(result).then(complete, fail);
+    /* Pending cursors expose the last committed snapshot with valid: null. */
     if (revision === newRevision) publish({ valid: null });
     return completion;
   }

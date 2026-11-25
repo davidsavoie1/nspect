@@ -1,8 +1,10 @@
 import { getSpread } from "./spreadHelpers";
 import { entries, fromEntries, isColl, newColl } from "./util";
 
-/* Deep select value from selection. Collection spec can be used as selection.
- * A branch will be selected if its selection value is thruthy. */
+/**
+ * Project a value recursively. An omitted selection keeps the whole value,
+ * false excludes a branch, and an explicit key overrides the spread rule.
+ */
 export function select(selection, value) {
   if (selection === undefined || selection === true) return value;
   if (!selection) return undefined;

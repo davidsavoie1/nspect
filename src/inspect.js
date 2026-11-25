@@ -31,6 +31,10 @@ import {
   validatePred,
 } from "./inspectionHelpers";
 
+/**
+ * Inspect a value without retaining state between calls. A synchronous spec
+ * returns its inspection directly; asynchronous predicates may defer it.
+ */
 export function inspect({
   required,
   selection,

@@ -1,8 +1,7 @@
 import { OPTIONAL } from "./constants.js";
 import { flex } from "./flex";
 
-/* Flag a selection as optional.
- * Selection appplies only if value is defined. */
+/** Mark a rule in place so it does not require the value to be present. */
 export function opt(selection = {}) {
   selection[OPTIONAL] = true;
   return selection;

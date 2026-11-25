@@ -1,18 +1,227 @@
-export { and } from "./and";
-export { check } from "./check";
-export { conform } from "./conform";
-export { inspect } from "./inspect";
-export { inspector as nspector } from "./inspector";
-export { isValid } from "./isValid";
-export { key } from "./key";
-export { or } from "./or";
-export { getPred } from "./pred";
-export { explain } from "./results";
-export { select } from "./select";
-export { spread } from "./spread";
-export { getSpread } from "./spreadHelpers";
-export { validatePredSpecma as validatePred };
-import { validatePredSpecma } from "./inspectionHelpers";
-export { flex, isFlex, unflex } from "./flex";
-export { getMessage, getMessages, setMessages } from "./messages";
-export { isOpt, nilable, opt } from "./opt";
+export type MaybeAsync<T> = T | PromiseLike<T>;
+
+/** Path segments can include arbitrary Map keys. */
+export type Path = readonly unknown[];
+
+export interface GetFrom {
+  <T>(read: () => T): T;
+  (path: string | Path): unknown;
+}
+
+export interface PredicateContext {
+  key?: unknown;
+  path?: Path;
+  rootValue?: unknown;
+}
+
+/** Return true to pass, or a failure reason such as a string or an object. */
+export type Predicate<T = unknown> = {
+  bivariance(value: T, getFrom: GetFrom, context: PredicateContext): unknown;
+}["bivariance"];
+
+declare const flexMarker: unique symbol;
+export type FlexSpec<T = unknown> = {
+  bivariance(value: T, getFrom: GetFrom, context: PredicateContext): Spec<T>;
+}["bivariance"] & { readonly [flexMarker]: true };
+
+export type Spec<T = unknown> =
+  | Predicate<T>
+  | FlexSpec<T>
+  | { readonly [key: string]: Spec }
+  | readonly Spec[]
+  | ReadonlyMap<unknown, Spec>
+  | boolean
+  | null
+  | undefined;
+
+export type Selection =
+  | boolean
+  | null
+  | undefined
+  | Predicate
+  | { readonly [key: string]: Selection }
+  | readonly Selection[]
+  | ReadonlyMap<unknown, Selection>;
+
+export const ALLOW_EMPTY: unique symbol;
+export const ALLOW_NULL: unique symbol;
+export const DEFINED: unique symbol;
+
+export type PresenceRule =
+  | boolean
+  | null
+  | undefined
+  | typeof ALLOW_EMPTY
+  | typeof ALLOW_NULL
+  | typeof DEFINED
+  | ((value: unknown, getFrom: GetFrom) => PresenceRule)
+  | { readonly [key: string]: PresenceRule }
+  | readonly PresenceRule[]
+  | ReadonlyMap<unknown, PresenceRule>;
+
+export interface Rules<T = unknown> {
+  spec?: Spec<T>;
+  required?: PresenceRule;
+  selection?: Selection;
+}
+
+export interface InspectOptions<T = unknown> extends Rules<T> {
+  value: T;
+  stopEarly?: boolean;
+}
+
+export interface InspectionError {
+  path?: Path;
+  key?: unknown;
+  keyValidation?: boolean;
+  reason: unknown;
+  value: unknown;
+  message: unknown;
+  pathname: string;
+}
+
+export interface Inspection<T = unknown> {
+  active: boolean;
+  valid: boolean;
+  invalid: boolean;
+  isRequired: boolean;
+  error: InspectionError | undefined;
+  errors: InspectionError[];
+  ownError: InspectionError | undefined;
+  ownErrors: InspectionError[];
+  ownValid: boolean;
+  ownInvalid: boolean;
+  reason: unknown;
+  reasons: unknown[];
+  result: unknown;
+  value: T;
+}
+
+/** Returns immediately when the inspected rules are synchronous. */
+export function inspect<T>(
+  options: InspectOptions<T>
+): MaybeAsync<Inspection<T>>;
+export { inspect as nspect };
+/** Throws if the inspection requires a thenable. */
+export function inspectSync<T>(options: InspectOptions<T>): Inspection<T>;
+/** Returns true or the first non-empty failure message, which may be structured. */
+export function check<T>(options: InspectOptions<T>): MaybeAsync<true | {}>;
+export function conform<T>(options: InspectOptions<T>): MaybeAsync<T>;
+export function isValid<T>(options: InspectOptions<T>): MaybeAsync<boolean>;
+
+export interface CursorInspection<T = unknown> extends Omit<
+  Inspection<T>,
+  "valid"
+> {
+  valid: boolean | null;
+  pending?: true;
+  expired?: true;
+}
+
+export interface Cursor<T = unknown, Root = T> extends CursorInspection<T> {
+  (...path: unknown[]): Cursor<unknown, Root>;
+  readonly inspection: CursorInspection<T>;
+  activate(active?: boolean): MaybeAsync<Cursor<Root>>;
+  activatePath(path: unknown, active?: boolean): MaybeAsync<Cursor<Root>>;
+}
+
+export interface InspectorOptions<T = unknown, R = unknown> extends Rules<T> {
+  latent?: boolean;
+  submit?: (value: Projected<T>, inspector: Inspector<T, R>) => R;
+  onSubmitPrevented?: (
+    cursor: Cursor<T | undefined>,
+    inspector: Inspector<T, R>
+  ) => void;
+}
+
+export interface Inspector<T = unknown, R = unknown> {
+  readonly result: unknown;
+  readonly state: Readonly<{
+    value?: T;
+    required?: PresenceRule;
+    res?: unknown;
+  }>;
+  activate(active?: boolean): MaybeAsync<Cursor<T | undefined>>;
+  activatePath(
+    path: unknown,
+    active?: boolean
+  ): MaybeAsync<Cursor<T | undefined>>;
+  changed(initialValue: T, value: T): boolean;
+  inspect(value?: T): MaybeAsync<Cursor<T | undefined>>;
+  reinspect(): MaybeAsync<Cursor<T | undefined>>;
+  reset(): MaybeAsync<Cursor<T | undefined>>;
+  /** Receives the current cursor immediately and returns an unsubscribe function. */
+  subscribe(subscriber: (cursor: Cursor<T | undefined>) => void): () => void;
+  submit(value: T): MaybeAsync<Awaited<R> | undefined>;
+}
+
+export function inspector<T = unknown, R = unknown>(
+  options: InspectorOptions<T, R>
+): Inspector<T, R>;
+export { inspector as nspector };
+
+/** A selection can remove entries at any depth. */
+export type Projected<T> =
+  T extends ReadonlyMap<infer K, infer V>
+    ? Map<K, Projected<V>>
+    : T extends readonly (infer V)[]
+      ? (Projected<V> | undefined)[]
+      : T extends (...args: never[]) => unknown
+        ? T
+        : T extends object
+          ? { [K in keyof T]?: Projected<T[K]> }
+          : T;
+
+export function select<T>(selection: true | undefined, value: T): T;
+export function select(selection: false | null, value: unknown): undefined;
+export function select<T>(
+  selection: Selection,
+  value: T
+): T | Projected<T> | undefined;
+export function satisfiesRequired(options: {
+  path?: Path;
+  required?: PresenceRule;
+  value: unknown;
+}): boolean;
+export function and<T = unknown>(...specs: Spec<T>[]): Spec<T>;
+export function or<T = unknown>(...specs: Spec<T>[]): Predicate<T>;
+export function key<K>(predicate: Predicate<K>): Predicate;
+export function flex<T>(
+  factory: (value: T, getFrom: GetFrom) => Spec<T>
+): FlexSpec<T>;
+export function isFlex(spec: unknown): spec is FlexSpec;
+export function unflex<T>(
+  spec: Spec<T>,
+  value: T,
+  getFrom: GetFrom
+): Exclude<Spec<T>, FlexSpec<T>>;
+export function opt<T extends object = Record<string, never>>(rule?: T): T;
+export function isOpt(rule: unknown): boolean;
+export function nilable<T>(spec: Spec<T>): FlexSpec<T | null | undefined>;
+export function spread(spec: Spec | Selection | PresenceRule): Spec[];
+export function spread<T extends object>(
+  spec: Spec | Selection | PresenceRule,
+  collection: T
+): T;
+export function getSpread(collection: unknown): unknown;
+export function getPred<T extends Predicate>(spec: T): T;
+export function getPred(spec: unknown): Predicate | false | null | undefined;
+export type Messages = Record<string, string>;
+export function getMessage(
+  key: string,
+  messages?: Messages
+): string | undefined;
+export function getMessages(): Messages;
+export function setMessages(messages?: Messages): void;
+
+export type PredicateValidation =
+  | { valid: true; promise: Promise<{ valid: true }> }
+  | { valid: false; reason: unknown }
+  | { valid: null; promise: PromiseLike<PredicateValidation> };
+
+export function validatePred<T>(
+  predicate: Predicate<T> | null | undefined,
+  value: T,
+  getFrom?: GetFrom,
+  options?: PredicateContext
+): PredicateValidation;
