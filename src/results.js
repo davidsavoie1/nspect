@@ -99,7 +99,10 @@ export function explain(
   const ownErrors = errors.filter(({ path }) => !path?.length);
   const ownError = ownErrors[0];
 
-  const reasons = ownErrors.map((e) => e.reason);
+  const messages = errors.map(({ message }) => message ?? "");
+  const reasons = errors.map(({ reason }) => reason ?? "");
+  const ownMessages = ownErrors.map(({ message }) => message ?? "");
+  const ownReasons = ownErrors.map(({ reason }) => reason ?? "");
 
   const invalid = errors.length > 0;
   const ownInvalid = ownErrors.length > 0;
@@ -111,8 +114,14 @@ export function explain(
     active: !!active,
     error,
     errors,
+    message: messages[0],
+    messages,
     ownError,
     ownErrors,
+    ownMessage: ownMessages[0],
+    ownMessages,
+    ownReason: ownReasons[0],
+    ownReasons,
     ownInvalid,
     ownValid: !ownInvalid,
     invalid,

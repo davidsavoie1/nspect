@@ -96,8 +96,14 @@ export interface Inspection<T = unknown> {
   isRequired: boolean;
   error: InspectionError | undefined;
   errors: InspectionError[];
+  message: unknown;
+  messages: unknown[];
   ownError: InspectionError | undefined;
   ownErrors: InspectionError[];
+  ownMessage: unknown;
+  ownMessages: unknown[];
+  ownReason: unknown;
+  ownReasons: unknown[];
   ownValid: boolean;
   ownInvalid: boolean;
   /** Presence rule or subtree after resolving functions and expanding spreads. */

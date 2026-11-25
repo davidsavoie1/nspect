@@ -36,6 +36,47 @@ describe("inspectSync", () => {
 });
 
 describe("inspect", () => {
+  it("exposes display values for descendant and own errors", () => {
+    const reason = { code: "invalid" };
+    const options = {
+      spec: { field: () => reason },
+      value: { field: 1 },
+    };
+
+    expect(inspect(options)).toMatchObject({
+      reason,
+      reasons: [reason],
+      message: reason,
+      messages: [reason],
+      ownReason: undefined,
+      ownReasons: [],
+      ownMessage: undefined,
+      ownMessages: [],
+    });
+    const cursor = nspect
+      .inspector({ spec: options.spec })
+      .inspect(options.value);
+    expect({ ...cursor("field") }).toMatchObject({
+      reason,
+      message: reason,
+      ownReason: reason,
+      ownMessage: reason,
+      ownReasons: [reason],
+      ownMessages: [reason],
+    });
+    expect(inspect({ value: 1 })).toMatchObject({
+      reason: undefined,
+      message: undefined,
+      ownReason: undefined,
+      ownMessage: undefined,
+      reasons: [],
+      messages: [],
+      ownReasons: [],
+      ownMessages: [],
+      error: undefined,
+    });
+  });
+
   it("stays synchronous when every predicate is synchronous", () => {
     const result = inspect({ spec: (value) => value > 0, value: 1 });
 
