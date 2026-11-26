@@ -30,16 +30,16 @@ export function checkPred(pred, ...args) {
     if (isPromise(answer)) {
       return Promise.resolve(answer).then(
         (result) => result || defaultReason,
-        predicateFailure
+        errorToReason
       );
     }
     return answer || defaultReason;
   } catch (error) {
-    return predicateFailure(error);
+    return errorToReason(error);
   }
 }
 
-function predicateFailure(error) {
+export function errorToReason(error) {
   globalThis.console?.error?.(error);
   const message = error?.message;
   return typeof message === "string" && message.trim()

@@ -1,11 +1,17 @@
 import { FLEX } from "./constants.js";
+import { errorToReason } from "./pred.js";
 import { assertSync, isFunc } from "./util.js";
 
 /* A flex spec definition function is one that returns a normal one
  * based on the value to verify. */
 export function flex(getSpec) {
   function flexSpec(value, getFrom) {
-    return getSpec(value, getFrom);
+    try {
+      return getSpec(value, getFrom);
+    } catch (error) {
+      const reason = errorToReason(error);
+      return () => reason;
+    }
   }
 
   flexSpec[FLEX] = true;
