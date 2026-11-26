@@ -7,7 +7,8 @@ import { assertSync, isFunc } from "./util.js";
 export function flex(getSpec) {
   function flexSpec(value, getFrom) {
     try {
-      return getSpec(value, getFrom);
+      const unflexed = getSpec(value, getFrom);
+      return assertSync(unflexed, "A flex spec must resolve synchronously");
     } catch (error) {
       const reason = errorToReason(error);
       return () => reason;
@@ -24,9 +25,7 @@ export function isFlex(spec) {
 
 export function unflex(spec, value, getFrom) {
   if (!isFlex(spec)) return spec;
-  const nextSpec = assertSync(
-    spec(value, getFrom),
-    "A flex spec must resolve synchronously"
-  );
+
+  const nextSpec = spec(value, getFrom);
   return unflex(nextSpec, value, getFrom);
 }

@@ -208,13 +208,25 @@ describe("flex", () => {
     expect(result.valid).toBe(true);
   });
 
-  it("rejects an asynchronous spec resolver", () => {
-    const spec = flex(async () => () => true);
+  it.each([
+    ["at the root", (spec) => spec, {}, []],
+    [
+      "on a collection field",
+      (spec) => ({ field: spec }),
+      { field: {} },
+      ["field"],
+    ],
+  ])(
+    "reports an asynchronous spec resolver as invalid %s",
+    (_, wrap, value, path) => {
+      const spec = flex(async () => () => true);
 
-    expect(() => inspect({ spec, value: 1 })).toThrowError(
-      "A flex spec must resolve synchronously"
-    );
-  });
+      expect(inspect({ spec: wrap(spec), value })).toMatchObject({
+        valid: false,
+        error: { path, reason: "A flex spec must resolve synchronously" },
+      });
+    }
+  );
 
   it("allows a synchronous resolver to return an asynchronous predicate", async () => {
     const spec = flex(() => async () => true);
