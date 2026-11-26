@@ -135,7 +135,7 @@ const payloadSpec = flex((payload, getFrom) =>
 );
 ```
 
-The factory must resolve synchronously, though the spec it returns may contain asynchronous predicates. `isFlex()` identifies a flexible spec and `unflex()` resolves one.
+Choose the rule right away. If the rule needs to make a network request, return an async predicate from `flex()`. If choosing the rule throws or returns a promise, validation reports an error for that value.
 
 `nilable(spec)` is a specialized flexible spec that accepts `null` and `undefined` but validates every other value. It does not override a `required` rule.
 

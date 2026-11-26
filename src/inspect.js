@@ -6,9 +6,11 @@ import {
   getFromValue,
   isColl,
   isFunc,
+  isPromise,
   keys,
   mapColl,
   setInPlace,
+  swallowPromiseErrors,
   then,
   thenAll,
   typeOf,
@@ -22,7 +24,12 @@ import {
   expandRequired,
   hasRequiredRule,
 } from "./required.js";
-import { explain, flatMapErrors, isResult } from "./results.js";
+import {
+  explain,
+  flatMapErrors,
+  isInspectionValid,
+  isResult,
+} from "./results.js";
 import { select } from "./select.js";
 import { getSpread } from "./spreadHelpers.js";
 import {
@@ -127,13 +134,13 @@ export function inspectSpec({
       if (!isColl(value)) return enhanceResult(ownRes);
 
       /* If collection, reduce children in new reduced result */
-      const nextType = typeOf(value);
+      const baseAcc = fromEntries([], typeOf(value));
 
-      const baseAcc = fromEntries([], nextType);
-
-      /* If stopping early and base value is already invalid, do not validate children */
-      if (stopEarly && ownRes !== undefined)
+      /* If stopping early and base value is already invalid,
+       * do not validate children */
+      if (stopEarly && ownRes !== undefined) {
         return enhanceResult(attachOwnRes({ ownRes, res: baseAcc, value }));
+      }
 
       const allKeys = [spec, required, selection, value]
         .filter(isColl)
@@ -143,41 +150,108 @@ export function inspectSpec({
           []
         );
 
-      /* Execute all sub validations at once, in parallel */
-      return thenAll(
-        allKeys.map((k) => {
-          const subVal = get(k, value);
+      /* If not `stopEarly`, inspect all keys. */
+      if (!stopEarly) return thenAll(allKeys.map(keyToEntry), finishEntries);
 
-          const subSelection = isColl(selection)
-            ? (get(k, selection) ?? getSpread(selection) ?? false)
-            : selection;
+      /* If `stopEarly`, return as soon as an invalid entry is detected. */
+      let entries = [];
 
-          return then(
-            inspectSpec({
-              key: k,
-              path: [...path, k],
-              required: get(k, required),
-              rootValue,
-              selection: subSelection,
-              spec: get(k, spec) ?? getSpread(spec),
-              stopEarly,
-              value: subVal,
-            }),
-            (subRes) => [k, subRes]
-          );
-        }, baseAcc),
+      /* Prevent asynchronous errors from being unhandled. */
+      const swallowEntriesErrors = () => entries.forEach(swallowPromiseErrors);
 
-        (resEntries) => {
-          const res = resEntries.reduce(
-            (acc, [k, subRes]) => setInPlace(k, subRes, acc),
-            baseAcc
-          );
+      try {
+        for (const key of allKeys) {
+          const entry = keyToEntry(key);
 
-          return enhanceResult(attachOwnRes({ ownRes, res, value }));
+          /* Return first invalid synchronous entry if present. */
+          if (isInvalidEntry(entry)) {
+            swallowEntriesErrors();
+            return finishEntries([entry]);
+          }
+
+          entries.push(entry);
         }
-      );
+      } catch (error) {
+        swallowEntriesErrors();
+        throw error;
+      }
+
+      return then(firstInvalidEntries(entries), finishEntries);
+
+      function keyToEntry(key) {
+        return then(inspectKey(key), (res) => [
+          key,
+          res,
+          !isInspectionValid(res, get(key, value)),
+        ]);
+      }
+
+      /* Take a key and return a [key, inspectResult] entry. */
+      function inspectKey(k) {
+        const subVal = get(k, value);
+
+        const subSelection = isColl(selection)
+          ? (get(k, selection) ?? getSpread(selection) ?? false)
+          : selection;
+
+        return inspectSpec({
+          key: k,
+          path: [...path, k],
+          required: get(k, required),
+          rootValue,
+          selection: subSelection,
+          spec: get(k, spec) ?? getSpread(spec),
+          stopEarly,
+          value: subVal,
+        });
+      }
+
+      /* Assemble a list of [key, inspectResult] entries in original shape */
+      function finishEntries(resEntries) {
+        const res = resEntries.reduce(
+          (acc, [k, subRes]) => setInPlace(k, subRes, acc),
+          baseAcc
+        );
+
+        return enhanceResult(attachOwnRes({ ownRes, res, value }));
+      }
     }
   );
+}
+
+function firstInvalidEntries(entries) {
+  if (!entries.length) return [];
+
+  /* If all results are synchronous, return them. */
+  if (!entries.some(isPromise)) return entries;
+
+  /* At least some asynchronous inspections. */
+  const { promise, reject, resolve } = Promise.withResolvers();
+
+  /* First invalid entry will resolve the returned promise. */
+  const observedEntries = entries.map((entry) => {
+    if (!isPromise(entry)) return entry;
+
+    return entry.then((entry) => {
+      if (isInvalidEntry(entry)) resolve([entry]);
+      return entry;
+    });
+  });
+
+  /* If all entries are settled and promise is still not resolved,
+   * it means all entries are valid. */
+  Promise.all(observedEntries).then(resolve, reject);
+
+  return promise;
+}
+
+function isInvalidEntry(entry) {
+  /* Cannot consider a pending result as invalid yet */
+  if (isPromise(entry)) return false;
+
+  const [, , invalid] = entry;
+
+  return invalid;
 }
 
 function attachOwnRes({ ownRes, res, value }) {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import nspect from "./nspect.js";
 
@@ -36,6 +36,103 @@ describe("inspectSync", () => {
 });
 
 describe("inspect", () => {
+  it("returns the first observed field failure with stopEarly", async () => {
+    let finishSlow;
+    const slow = new Promise((resolve) => {
+      finishSlow = resolve;
+    });
+    const options = {
+      spec: { slow: () => slow, nested: { fast: async () => "fast failure" } },
+      value: { slow: 1, nested: { fast: 2 } },
+    };
+
+    await expect(
+      inspect({ ...options, stopEarly: true })
+    ).resolves.toMatchObject({
+      errors: [{ path: ["nested", "fast"], reason: "fast failure" }],
+    });
+
+    const full = inspect(options);
+    finishSlow("slow failure");
+    await expect(full).resolves.toMatchObject({
+      errors: [
+        { path: ["slow"], reason: "slow failure" },
+        { path: ["nested", "fast"], reason: "fast failure" },
+      ],
+    });
+  });
+
+  it("uses spec order for synchronous failures with stopEarly", () => {
+    const second = vi.fn(() => "second");
+    const result = inspect({
+      spec: { a: () => "first", b: second },
+      value: { b: 2, a: 1 },
+      stopEarly: true,
+    });
+    expect(result.errors).toMatchObject([{ path: ["a"], reason: "first" }]);
+    expect(second).not.toHaveBeenCalled();
+  });
+
+  it("preserves all Map entries on mixed synchronous and asynchronous success", async () => {
+    const result = await inspect({
+      spec: new Map([
+        ["a", () => true],
+        ["b", async () => true],
+      ]),
+      value: new Map([
+        ["a", 1],
+        ["b", 2],
+      ]),
+      stopEarly: true,
+    });
+    expect(result.valid).toBe(true);
+    expect([...result.result.keys()]).toEqual(["a", "b"]);
+  });
+
+  it.each(["invalid result", "exception"])(
+    "observes pending child rejections after a synchronous %s",
+    async (outcome) => {
+      const { promise, resolve } = Promise.withResolvers();
+      const error = new Error("cannot read b");
+      const readChild = vi.fn(() => {
+        throw new Error("cannot read a.child");
+      });
+      const options = {
+        spec: {
+          a: and(() => promise, { child: () => true }),
+          b: () => "invalid",
+        },
+        value: {
+          a: {
+            get child() {
+              return readChild();
+            },
+          },
+          get b() {
+            if (outcome === "exception") throw error;
+            return 2;
+          },
+        },
+        stopEarly: true,
+      };
+
+      try {
+        if (outcome === "exception") {
+          expect(() => inspect(options)).toThrow(error);
+        } else {
+          expect(inspect(options)).toMatchObject({
+            valid: false,
+            reason: "invalid",
+          });
+        }
+      } finally {
+        resolve(true);
+        await new Promise((done) => setImmediate(done));
+      }
+      expect(readChild).toHaveBeenCalledOnce();
+    }
+  );
+
   it("exposes display values for descendant and own errors", () => {
     const reason = { code: "invalid" };
     const options = {

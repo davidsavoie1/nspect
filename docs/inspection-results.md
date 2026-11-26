@@ -18,7 +18,7 @@ const inspection = await inspect({
 });
 ```
 
-Set `stopEarly: true` to avoid descending after a node has already failed. `check()` and `isValid()` enable this automatically because they only need the first answer.
+By default, `inspect()` collects all errors so you can show them together. Set `stopEarly: true` if one error is enough. When several checks run at once, the first one to fail supplies the error. `check()` and `isValid()` already use this behavior.
 
 ## Inspection fields
 

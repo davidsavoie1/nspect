@@ -202,6 +202,12 @@ export function getOwn(value) {
   return value && value[OWN];
 }
 
+export function swallowPromiseErrors(maybePromise) {
+  if (isPromise(maybePromise)) {
+    Promise.resolve(maybePromise).catch(NOOP);
+  }
+}
+
 /**
  * Apply a function to a plain value or chain it to a thenable.
  * The function is called synchronously when the value is synchronous.

@@ -76,6 +76,7 @@ export interface Rules<T = unknown> {
 
 export interface InspectOptions<T = unknown> extends Rules<T> {
   value: T;
+  /** Return on the first observed validation failure. Defaults to false. */
   stopEarly?: boolean;
 }
 
@@ -234,6 +235,7 @@ export function satisfiesRequired(options: {
 export function and<T = unknown>(...specs: Spec<T>[]): Spec<T>;
 export function or<T = unknown>(...specs: Spec<T>[]): Predicate<T>;
 export function key<K>(predicate: Predicate<K>): Predicate;
+/** Select a spec synchronously. A thrown error or thenable return makes validation fail. */
 export function flex<T>(
   factory: (value: T, getFrom: GetFrom) => Spec<T>
 ): FlexSpec<T>;
