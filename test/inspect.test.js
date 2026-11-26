@@ -36,6 +36,51 @@ describe("inspectSync", () => {
 });
 
 describe("inspect", () => {
+  it("reports a synchronous child failure while its parent predicate is pending", () => {
+    const { promise, resolve } = Promise.withResolvers();
+    const spec = and(() => promise, { field: () => "child failure" });
+
+    try {
+      expect(
+        inspect({ spec, value: { field: 1 }, stopEarly: true })
+      ).toMatchObject({
+        valid: false,
+        error: { path: ["field"], reason: "child failure" },
+      });
+    } finally {
+      resolve("parent failure");
+    }
+  });
+
+  it("reports a parent failure while its child predicate is pending", async () => {
+    const { promise, resolve } = Promise.withResolvers();
+    const spec = and(async () => "parent failure", { field: () => promise });
+
+    try {
+      await expect(
+        inspect({ spec, value: { field: 1 }, stopEarly: true })
+      ).resolves.toMatchObject({
+        valid: false,
+        error: { path: [], reason: "parent failure" },
+      });
+    } finally {
+      resolve("child failure");
+    }
+  });
+
+  it("checks collection type before starting predicates with stopEarly", () => {
+    const parent = vi.fn(async () => true);
+    const child = vi.fn(() => true);
+    const spec = and(parent, { field: child });
+
+    expect(inspect({ spec, value: [], stopEarly: true })).toMatchObject({
+      valid: false,
+      reason: "must be of type object",
+    });
+    expect(parent).not.toHaveBeenCalled();
+    expect(child).not.toHaveBeenCalled();
+  });
+
   it("returns the first observed field failure with stopEarly", async () => {
     let finishSlow;
     const slow = new Promise((resolve) => {
@@ -94,12 +139,14 @@ describe("inspect", () => {
     async (outcome) => {
       const { promise, resolve } = Promise.withResolvers();
       const error = new Error("cannot read b");
-      const readChild = vi.fn(() => {
-        throw new Error("cannot read a.child");
-      });
+      const readChild = vi
+        .fn(() => {
+          throw new Error("cannot read a.child");
+        })
+        .mockReturnValueOnce(1);
       const options = {
         spec: {
-          a: and(() => promise, { child: () => true }),
+          a: { child: () => promise },
           b: () => "invalid",
         },
         value: {
@@ -129,7 +176,7 @@ describe("inspect", () => {
         resolve(true);
         await new Promise((done) => setImmediate(done));
       }
-      expect(readChild).toHaveBeenCalledOnce();
+      expect(readChild).toHaveBeenCalledTimes(2);
     }
   );
 

@@ -117,31 +117,54 @@ export function inspectSpec({
   /* EXECUTION */
 
   const metaRes = checkMeta(value);
-  return then(
-    !shouldValidate
-      ? undefined
-      : metaRes !== true
-        ? metaRes
-        : validateOwn(value),
+  const ownResult = !shouldValidate
+    ? undefined
+    : metaRes !== true
+      ? metaRes
+      : validateOwn(value);
 
-    (ownRes) => {
-      /* A structured result returned by a combinator already represents
-       * the inspection of this node and should not be interpreted as its
-       * own predicate result or traversed a second time. */
-      if (isResult(ownRes)) return enhanceResult(ownRes);
+  if (stopEarly && isColl(value) && isPromise(ownResult)) {
+    return inspectChildren(ownResult);
+  }
 
-      /* If not a collection, return own result only. */
-      if (!isColl(value)) return enhanceResult(ownRes);
+  return then(ownResult, inspectChildren);
 
-      /* If collection, reduce children in new reduced result */
-      const baseAcc = fromEntries([], typeOf(value));
+  function inspectChildren(ownRes) {
+    /* A structured result returned by a combinator already represents
+     * the inspection of this node and should not be interpreted as its
+     * own predicate result or traversed a second time. */
+    if (isResult(ownRes)) return enhanceResult(ownRes);
 
-      /* If stopping early and base value is already invalid,
-       * do not validate children */
-      if (stopEarly && ownRes !== undefined) {
-        return enhanceResult(attachOwnRes({ ownRes, res: baseAcc, value }));
-      }
+    /* If not a collection, return own result only. */
+    if (!isColl(value)) return enhanceResult(ownRes);
 
+    /* If collection, reduce children in new reduced result */
+    const baseAcc = fromEntries([], typeOf(value));
+
+    /* If stopping early and base value is already invalid,
+     * do not validate children */
+    if (stopEarly && ownRes !== undefined && !isPromise(ownRes)) {
+      return enhanceResult(attachOwnRes({ ownRes, res: baseAcc, value }));
+    }
+
+    /* If `stopEarly`, return as soon as an invalid entry is detected. */
+    const ownEntryKey = Symbol("own inspection");
+    const entries = isPromise(ownRes)
+      ? [
+          Promise.resolve(ownRes).then((result) => [
+            ownEntryKey,
+            result,
+            isResult(result)
+              ? !isInspectionValid(result, value)
+              : result !== undefined,
+          ]),
+        ]
+      : [];
+
+    /* Prevent asynchronous errors from being unhandled. */
+    const swallowEntriesErrors = () => entries.forEach(swallowPromiseErrors);
+
+    try {
       const allKeys = [spec, required, selection, value]
         .filter(isColl)
         .flatMap(keys)
@@ -150,73 +173,73 @@ export function inspectSpec({
           []
         );
 
-      /* If not `stopEarly`, inspect all keys. */
       if (!stopEarly) return thenAll(allKeys.map(keyToEntry), finishEntries);
 
-      /* If `stopEarly`, return as soon as an invalid entry is detected. */
-      let entries = [];
+      for (const key of allKeys) {
+        const entry = keyToEntry(key);
 
-      /* Prevent asynchronous errors from being unhandled. */
-      const swallowEntriesErrors = () => entries.forEach(swallowPromiseErrors);
-
-      try {
-        for (const key of allKeys) {
-          const entry = keyToEntry(key);
-
-          /* Return first invalid synchronous entry if present. */
-          if (isInvalidEntry(entry)) {
-            swallowEntriesErrors();
-            return finishEntries([entry]);
-          }
-
-          entries.push(entry);
+        /* Return first invalid synchronous entry if present. */
+        if (isInvalidEntry(entry)) {
+          swallowEntriesErrors();
+          return finishEntries([entry]);
         }
-      } catch (error) {
-        swallowEntriesErrors();
-        throw error;
+
+        entries.push(entry);
       }
-
-      return then(firstInvalidEntries(entries), finishEntries);
-
-      function keyToEntry(key) {
-        return then(inspectKey(key), (res) => [
-          key,
-          res,
-          !isInspectionValid(res, get(key, value)),
-        ]);
-      }
-
-      /* Take a key and return a [key, inspectResult] entry. */
-      function inspectKey(k) {
-        const subVal = get(k, value);
-
-        const subSelection = isColl(selection)
-          ? (get(k, selection) ?? getSpread(selection) ?? false)
-          : selection;
-
-        return inspectSpec({
-          key: k,
-          path: [...path, k],
-          required: get(k, required),
-          rootValue,
-          selection: subSelection,
-          spec: get(k, spec) ?? getSpread(spec),
-          stopEarly,
-          value: subVal,
-        });
-      }
-
-      /* Assemble a list of [key, inspectResult] entries in original shape */
-      function finishEntries(resEntries) {
-        const res = resEntries.reduce(
-          (acc, [k, subRes]) => setInPlace(k, subRes, acc),
-          baseAcc
-        );
-
-        return enhanceResult(attachOwnRes({ ownRes, res, value }));
-      }
+    } catch (error) {
+      swallowEntriesErrors();
+      throw error;
     }
-  );
+
+    return then(firstInvalidEntries(entries), finishEntries);
+
+    function keyToEntry(key) {
+      return then(inspectKey(key), (res) => [
+        key,
+        res,
+        !isInspectionValid(res, get(key, value)),
+      ]);
+    }
+
+    /* Take a key and return a [key, inspectResult] entry. */
+    function inspectKey(k) {
+      const subVal = get(k, value);
+
+      const subSelection = isColl(selection)
+        ? (get(k, selection) ?? getSpread(selection) ?? false)
+        : selection;
+
+      return inspectSpec({
+        key: k,
+        path: [...path, k],
+        required: get(k, required),
+        rootValue,
+        selection: subSelection,
+        spec: get(k, spec) ?? getSpread(spec),
+        stopEarly,
+        value: subVal,
+      });
+    }
+
+    /* Assemble a list of [key, inspectResult] entries in original shape */
+    function finishEntries(resEntries) {
+      const hasOwnEntry = resEntries[0]?.[0] === ownEntryKey;
+      const resolvedOwn = hasOwnEntry
+        ? resEntries[0][1]
+        : isPromise(ownRes)
+          ? undefined
+          : ownRes;
+      if (isResult(resolvedOwn)) return enhanceResult(resolvedOwn);
+
+      const childEntries = hasOwnEntry ? resEntries.slice(1) : resEntries;
+      const res = childEntries.reduce(
+        (acc, [k, subRes]) => setInPlace(k, subRes, acc),
+        baseAcc
+      );
+
+      return enhanceResult(attachOwnRes({ ownRes: resolvedOwn, res, value }));
+    }
+  }
 }
 
 function firstInvalidEntries(entries) {

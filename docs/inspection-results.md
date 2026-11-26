@@ -18,7 +18,7 @@ const inspection = await inspect({
 });
 ```
 
-By default, `inspect()` collects all errors so you can show them together. Set `stopEarly: true` if one error is enough. When several checks run at once, the first one to fail supplies the error. `check()` and `isValid()` already use this behavior.
+By default, `inspect()` collects all errors so you can show them together. Set `stopEarly: true` if one error is enough. For example, an invalid postal code can be reported while an address check is still running. NSpect checks that the address has the expected type before running either check. `check()` and `isValid()` already use this behavior.
 
 ## Inspection fields
 
