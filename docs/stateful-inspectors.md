@@ -366,7 +366,7 @@ cursor.valid === null;
 cursor.pending === true;
 ```
 
-It retains the previous errors and presence rules until the new inspection settles. If a newer inspection starts first, the older completion is returned to its caller with `expired: true` and is not published to subscribers. Predicate rejections keep the published validity false and propagate to the caller.
+It retains the previous errors and presence rules until the new inspection settles. If a newer inspection starts first, the older completion is returned to its caller with `expired: true` and is not published to subscribers. A rejected predicate settles as an invalid result with a reason and clears the pending state.
 
 ## Incremental validation and dependencies
 

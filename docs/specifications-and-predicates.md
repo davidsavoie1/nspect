@@ -15,7 +15,7 @@ function predicate(value, getFrom, { key, path, rootValue }) {
 }
 ```
 
-Only `true` means valid. Other return values signal invalidity. Falsy results receive a default reason, which can include the predicate's name. Truthy reasons can carry translation keys and parameters for the application to interpret. A returned `Error` is a validation reason, while a thrown or rejected error signals an execution failure.
+Only `true` means valid. Other return values signal invalidity. Falsy results receive a default reason, which can include the predicate's name. Truthy reasons can carry translation keys and parameters for the application to interpret. A returned `Error` is preserved as the reason. A thrown or rejected error is logged when possible and becomes invalid with its message or the configured `failed` fallback. In `or`, another branch can still succeed.
 
 Use `addReason()` to adapt an ordinary truthy/falsy predicate:
 
@@ -119,7 +119,7 @@ const contact = or(
 );
 ```
 
-Alternatives run concurrently. A synchronous success returns immediately; an asynchronous success resolves as soon as it is known. If every alternative is invalid, the first alternative's failure is retained by declaration order. If no alternative succeeds and one throws or rejects, that execution error is propagated.
+Alternatives run concurrently. A synchronous success returns immediately; an asynchronous success resolves as soon as it is known. If every alternative is invalid, the first alternative's failure is retained by declaration order, including failures caused by exceptions or rejections in predicates.
 
 ## Select a spec dynamically with `flex()`
 

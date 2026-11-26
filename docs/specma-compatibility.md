@@ -67,7 +67,7 @@ The adapter intentionally keeps several Specma conventions instead of exposing t
 - validation reports a single `failedPath` and `failedValue`;
 - formatted nested failures quote their dot-delimited path.
 
-Predicate execution and combinators still use NSpect's engine, including asynchronous behavior and propagated exceptions.
+Predicate execution and combinators use NSpect's engine. Exceptions and rejections from predicates become invalid results with a reason.
 
 ## Shared helpers
 

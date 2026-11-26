@@ -1,6 +1,7 @@
 import { isFunc, then } from "./util.js";
 
 export const defaultMessages = {
+  failed: "failed validation",
   isInvalid: "is invalid",
   isRequired: "is required",
 };

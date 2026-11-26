@@ -185,7 +185,7 @@ export function validate(
   }
 
   /* Translate Nspect's inspection into Specma's single-failure result.
-   * Predicate exceptions and competing async failures follow Nspect's engine. */
+   * Competing async failures follow Nspect's engine. */
   const result = then(
     inspect({ spec, value, stopEarly: true }),
     ({ valid, error }) => {

@@ -88,12 +88,12 @@ Return a reason when input is invalid. Throw or reject when the predicate could 
 
 ```js
 const spec = async (value) => {
-  const response = await service.lookup(value); // rejection propagates
+  const response = await service.lookup(value); // a rejection is logged and becomes invalid
   return response.allowed || "is not allowed"; // validation failure
 };
 ```
 
-This distinction lets callers display validation errors without accidentally hiding infrastructure or programming failures.
+For a thrown or rejected value, NSpect uses its non-blank `message` or the configurable `failed` message. It also logs the original value when `console.error` is available.
 
 ## Messages
 

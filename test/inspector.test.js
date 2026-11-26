@@ -135,7 +135,7 @@ describe("nspector", () => {
     expect(root()("field").required).toBe(true);
   });
 
-  it("keeps validity false after an async inspection rejects", async () => {
+  it("publishes an invalid result after an async predicate rejects", async () => {
     const error = new Error("validation unavailable");
     const inspector = nspector({
       spec: (value) => (value === 2 ? Promise.reject(error) : true),
@@ -144,9 +144,10 @@ describe("nspector", () => {
     inspector.inspect(1);
     expect(root().valid).toBe(true);
 
-    await expect(inspector.inspect(2)).rejects.toBe(error);
+    await inspector.inspect(2);
     expect(root().valid).toBe(false);
     expect(root().pending).toBeUndefined();
+    expect(root().reason).toBe(error.message);
 
     inspector.inspect(3);
     expect(root().valid).toBe(true);

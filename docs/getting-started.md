@@ -74,7 +74,7 @@ const result = await inspect({ spec: usernameSpec, value: "ada" });
 
 `inspect()`, `check()`, `isValid()`, and `conform()` therefore return either their direct result or a promise of it. In an `async` function, using `await` unconditionally is usually simplest.
 
-If a predicate throws or rejects, NSpect propagates that error. Return a reason to report invalid user input; throw when validation itself could not run.
+If a predicate throws or rejects, NSpect logs the thrown value with `console.error` when available and reports an invalid result. The reason is the error's non-blank `message` or the configurable `failed` message, which defaults to `"failed validation"`. Return a reason directly for expected invalid input.
 
 ## Continue reading
 

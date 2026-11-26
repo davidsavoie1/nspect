@@ -108,7 +108,7 @@ describe("inspect", () => {
     });
   });
 
-  it("propagates rejected asynchronous predicates", async () => {
+  it("reports rejected asynchronous predicates", async () => {
     const error = new Error("service unavailable");
     const result = inspect({
       spec: async () => {
@@ -117,20 +117,23 @@ describe("inspect", () => {
       value: 1,
     });
 
-    await expect(result).rejects.toBe(error);
+    await expect(result).resolves.toMatchObject({
+      valid: false,
+      reason: error.message,
+    });
   });
 
-  it("propagates errors thrown by synchronous predicates", () => {
+  it("reports errors thrown by synchronous predicates", () => {
     const error = new Error("predicate failed");
 
-    expect(() =>
+    expect(
       inspect({
         spec: () => {
           throw error;
         },
         value: 1,
       })
-    ).toThrow(error);
+    ).toMatchObject({ valid: false, reason: error.message });
   });
 
   it("treats a returned Error as an invalid reason", () => {
@@ -242,17 +245,22 @@ describe("inspection conveniences", () => {
     ["check", check],
     ["isValid", isValid],
     ["conform", conform],
-  ])("propagates predicate rejections through %s", async (_, fn) => {
+  ])("reports predicate rejections through %s", async (name, fn) => {
     const error = new Error("predicate failed");
 
-    await expect(
-      fn({
-        spec: async () => {
-          throw error;
-        },
-        value: 1,
-      })
-    ).rejects.toBe(error);
+    const result = fn({
+      spec: async () => {
+        throw error;
+      },
+      value: 1,
+    });
+    if (name === "conform") {
+      await expect(result).rejects.toThrow(error.message);
+    } else {
+      await expect(result).resolves.toBe(
+        name === "check" ? error.message : false
+      );
+    }
   });
 });
 

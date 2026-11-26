@@ -1,13 +1,100 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { key, or } from "nspect";
-import { validatePred } from "nspect/specma";
+import { and, getMessages, key, or, setMessages } from "nspect";
+import { and as adapterAnd, validate, validatePred } from "nspect/specma";
 
 describe("Specma validatePred compatibility", () => {
-  it("returns a displayable reason for an invalid key", () => {
-    const result = validatePred(key(() => "invalid key"), 1, undefined, {
-      key: "bad",
+  afterEach(() => vi.restoreAllMocks());
+
+  it("reports a rejection from a standalone asynchronous predicate", async () => {
+    const error = new Error("name already exists");
+    const logger = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = validatePred(async () => {
+      throw error;
+    }, "existant");
+
+    expect(result.valid).toBeNull();
+    await expect(result.promise).resolves.toEqual({
+      valid: false,
+      reason: error.message,
     });
+    expect(logger).toHaveBeenCalledExactlyOnceWith(error);
+  });
+
+  it("uses the configurable fallback without a console or an error message", () => {
+    const { failed } = getMessages();
+    expect(failed).toBe("failed validation");
+    setMessages({ failed: "validation unavailable" });
+    vi.stubGlobal("console", undefined);
+    try {
+      expect(
+        validatePred(() => {
+          throw null;
+        }, 1)
+      ).toEqual({
+        valid: false,
+        reason: "validation unavailable",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+      setMessages({ failed });
+    }
+  });
+
+  it("adapts a rejected predicate combined with and to an invalid reason", async () => {
+    const error = new Error("name already exists");
+    expect(adapterAnd).toBe(and);
+    const result = validatePred(
+      and(
+        () => true,
+        async () => {
+          throw error;
+        }
+      ),
+      "existant"
+    );
+
+    expect(result.valid).toBeNull();
+    await expect(result.promise).resolves.toEqual({
+      valid: false,
+      reason: "name already exists",
+    });
+  });
+
+  it("reports the field path when an and-combined field predicate rejects", async () => {
+    const error = new Error("name already exists");
+    const value = { name: "existant" };
+    const result = validate(
+      {
+        name: and(
+          () => true,
+          async () => {
+            throw error;
+          }
+        ),
+      },
+      value
+    );
+
+    expect(result.valid).toBeNull();
+    await expect(result.promise).resolves.toMatchObject({
+      valid: false,
+      reason: "name already exists",
+      failedPath: ["name"],
+      failedValue: "existant",
+      value,
+    });
+  });
+
+  it("returns a displayable reason for an invalid key", () => {
+    const result = validatePred(
+      key(() => "invalid key"),
+      1,
+      undefined,
+      {
+        key: "bad",
+      }
+    );
     expect(result).toEqual({ valid: false, reason: "invalid key" });
   });
 

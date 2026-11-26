@@ -74,7 +74,7 @@ describe("and", () => {
     resolveSlow(true);
   });
 
-  it("ignores predicate errors when another predicate is invalid", async () => {
+  it("treats predicate errors like other invalid answers", async () => {
     const error = new Error("and failed");
     const syncResult = inspect({
       spec: and(
@@ -97,12 +97,12 @@ describe("and", () => {
 
     expect(syncResult.error.reason).toBe("invalid");
     await expect(asyncResult).resolves.toMatchObject({
-      error: { reason: "invalid" },
+      error: { reason: error.message },
       valid: false,
     });
   });
 
-  it("propagates an error thrown by a predicate", () => {
+  it("reports an error thrown by a predicate", () => {
     const error = new Error("and failed");
     const spec = and(
       () => true,
@@ -111,7 +111,10 @@ describe("and", () => {
       }
     );
 
-    expect(() => inspect({ spec, value: 1 })).toThrow(error);
+    expect(inspect({ spec, value: 1 })).toMatchObject({
+      valid: false,
+      reason: error.message,
+    });
   });
 
   it.each([
@@ -276,7 +279,10 @@ describe("or", () => {
       () => "invalid"
     );
 
-    expect(() => inspect({ spec, value: 1 })).toThrow(error);
+    expect(inspect({ spec, value: 1 })).toMatchObject({
+      valid: false,
+      reason: error.message,
+    });
   });
 
   it("allows an asynchronous success after another alternative rejects", async () => {
@@ -295,7 +301,7 @@ describe("or", () => {
     await expect(result).resolves.toMatchObject({ valid: true });
   });
 
-  it("rejects when an alternative fails and none succeeds", async () => {
+  it("reports the first failure when no alternative succeeds", async () => {
     const error = new Error("or failed");
     const result = inspect({
       spec: or(
@@ -307,7 +313,10 @@ describe("or", () => {
       value: 1,
     });
 
-    await expect(result).rejects.toBe(error);
+    await expect(result).resolves.toMatchObject({
+      valid: false,
+      reason: error.message,
+    });
   });
 
   it("returns synchronously when a synchronous alternative succeeds", () => {
@@ -367,7 +376,10 @@ describe("or", () => {
       value: 1,
     });
 
-    await expect(result).rejects.toBe(first);
+    await expect(result).resolves.toMatchObject({
+      valid: false,
+      reason: first.message,
+    });
   });
 
   it("supports structured alternatives and preserves their error path", () => {

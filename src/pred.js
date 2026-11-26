@@ -1,6 +1,6 @@
 import { PRED } from "./constants.js";
 import { getMessage } from "./messages.js";
-import { isColl, isFunc, then } from "./util.js";
+import { isColl, isFunc, isPromise } from "./util.js";
 
 export function getPred(spec) {
   if (isFunc(spec)) return spec;
@@ -19,11 +19,30 @@ export function setPred(pred, coll) {
   return coll;
 }
 
-/* Check a value against a predicate. A thrown error means that validation
- * could not be executed and must remain distinct from an invalid reason. */
+/* Execution failures become invalid predicate answers. */
 export function checkPred(pred, ...args) {
   const defaultReason = pred.name
     ? `failed '${pred.name}'`
     : getMessage("isInvalid");
-  return then(pred(...args), (result) => result || defaultReason);
+
+  try {
+    const answer = pred(...args);
+    if (isPromise(answer)) {
+      return Promise.resolve(answer).then(
+        (result) => result || defaultReason,
+        predicateFailure
+      );
+    }
+    return answer || defaultReason;
+  } catch (error) {
+    return predicateFailure(error);
+  }
+}
+
+function predicateFailure(error) {
+  globalThis.console?.error?.(error);
+  const message = error?.message;
+  return typeof message === "string" && message.trim()
+    ? message
+    : getMessage("failed");
 }
