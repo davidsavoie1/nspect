@@ -15,6 +15,7 @@ import {
   isPromise,
   keys,
   mergePaths,
+  NOOP,
   set,
   then,
   typeOf,
@@ -156,13 +157,11 @@ function findMissingPath(required, value, path = []) {
   return undefined;
 }
 
-const noop = () => {};
-
 export function validate(
   spec,
   input,
   { messages = undefined, required = undefined, selection = undefined } = {},
-  cb = noop
+  cb = NOOP
 ) {
   /* Project first so cross-field predicates see the same value that is returned. */
   const value = select(createSelection({ selection, spec, required }), input);
@@ -210,7 +209,7 @@ function finishValidation(result, value, cb) {
   if (isPromise(result)) {
     const pending = { valid: null, promise, value };
     cb(pending);
-    if (cb !== noop) promise.then(cb).catch(noop);
+    if (cb !== NOOP) promise.then(cb).catch(NOOP);
     return pending;
   }
   const complete = { ...result, promise };
@@ -242,7 +241,7 @@ function run(handle, spec, value, options, cb) {
     cb &&
       ((state) => {
         const response = interpret(state, handle);
-        if (isPromise(response)) Promise.resolve(response).catch(noop);
+        if (isPromise(response)) Promise.resolve(response).catch(NOOP);
         cb(response);
       })
   );

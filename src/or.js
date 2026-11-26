@@ -3,7 +3,7 @@ import { isFlex } from "./flex.js";
 import { inspectSpec } from "./inspect.js";
 import { checkPred } from "./pred.js";
 import { isInspectionValid, tagAsResult } from "./results.js";
-import { isFunc, isPromise, isSpec, then } from "./util.js";
+import { isFunc, isPromise, isSpec, NOOP, then } from "./util.js";
 
 /* Combine multiple specs into a single predicate. Evaluate all alternatives
  * concurrently, return `true` as soon as one is valid or preserve the first
@@ -65,7 +65,7 @@ function firstValid(alternatives) {
   if (firstSyncValid) {
     /* The overall result is already known. Observe pending rejections so
      * concurrently started alternatives cannot become unhandled promises. */
-    pending.forEach(({ result }) => Promise.resolve(result).catch(() => {}));
+    pending.forEach(({ result }) => Promise.resolve(result).catch(NOOP));
     return true;
   }
 

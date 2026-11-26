@@ -3,7 +3,7 @@ import { typeOf } from "./typeOf.js";
 
 export { typeOf } from "./typeOf.js";
 
-const NOOP = () => {};
+export const NOOP = () => {};
 
 const isType = (type) => (x) => typeOf(x) === type;
 

@@ -10,6 +10,7 @@ import {
   isPromise,
   keys,
   newColl,
+  NOOP,
   setInPlace,
   typeOf,
 } from "./util.js";
@@ -187,7 +188,7 @@ function firstInvalid(attempts) {
 }
 
 function observePending(pending) {
-  pending.forEach(({ result }) => Promise.resolve(result).catch(() => {}));
+  pending.forEach(({ result }) => Promise.resolve(result).catch(NOOP));
 }
 
 function settleAllValid(errors, resolve, reject) {
