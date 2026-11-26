@@ -41,8 +41,14 @@ export function checkPred(pred, ...args) {
 
 export function errorToReason(error) {
   globalThis.console?.error?.(error);
-  const message = error?.message;
-  return typeof message === "string" && message.trim()
-    ? message
-    : getMessage("failed");
+
+  return (
+    conformErrorMessage(error?.reason) ??
+    conformErrorMessage(error?.message) ??
+    getMessage("failed")
+  );
+}
+
+function conformErrorMessage(message) {
+  return typeof message === "string" && message.trim() ? message : undefined;
 }

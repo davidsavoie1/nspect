@@ -6,6 +6,28 @@ import { and as adapterAnd, validate, validatePred } from "nspect/specma";
 describe("Specma validatePred compatibility", () => {
   afterEach(() => vi.restoreAllMocks());
 
+  it.each([
+    ["display reason", "technical message", "display reason"],
+    ["   ", "technical message", "technical message"],
+    [true, "technical message", "technical message"],
+    [true, true, "failed validation"],
+  ])(
+    "uses a textual error reason or fallback (%j, %j)",
+    async (reason, message, expected) => {
+      const error = { reason, message };
+      const logger = vi.spyOn(console, "error").mockImplementation(() => {});
+      const result = validatePred(async () => {
+        throw error;
+      }, "value");
+
+      await expect(result.promise).resolves.toEqual({
+        valid: false,
+        reason: expected,
+      });
+      expect(logger).toHaveBeenCalledExactlyOnceWith(error);
+    }
+  );
+
   it("reports a rejection from a standalone asynchronous predicate", async () => {
     const error = new Error("name already exists");
     const logger = vi.spyOn(console, "error").mockImplementation(() => {});

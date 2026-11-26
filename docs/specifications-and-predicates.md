@@ -15,7 +15,7 @@ function predicate(value, getFrom, { key, path, rootValue }) {
 }
 ```
 
-Only `true` means valid. Other return values signal invalidity. Falsy results receive a default reason, which can include the predicate's name. Truthy reasons can carry translation keys and parameters for the application to interpret. A returned `Error` is preserved as the reason. A thrown or rejected error is logged when possible and becomes invalid with its message or the configured `failed` fallback. In `or`, another branch can still succeed.
+Only `true` means valid. Other return values signal invalidity. Falsy results receive a default reason, which can include the predicate's name. Truthy reasons can carry translation keys and parameters for the application to interpret. A returned `Error` is preserved as the reason. A thrown or rejected error is logged when possible and fails validation using the first non-blank string from `reason` or `message`, in that order, or the configured `failed` fallback. In `or`, another branch can still succeed.
 
 Use `addReason()` to adapt an ordinary truthy/falsy predicate:
 

@@ -15,6 +15,8 @@ export interface PredicateContext {
 }
 
 /** Return true to pass, or a failure reason such as a string or an object. */
+/** Thrown errors and rejections fail validation using the first non-blank string
+ * from `reason` or `message`, or the configured `failed` fallback. */
 export type Predicate<T = unknown> = {
   bivariance(value: T, getFrom: GetFrom, context: PredicateContext): unknown;
 }["bivariance"];
@@ -235,7 +237,8 @@ export function satisfiesRequired(options: {
 export function and<T = unknown>(...specs: Spec<T>[]): Spec<T>;
 export function or<T = unknown>(...specs: Spec<T>[]): Predicate<T>;
 export function key<K>(predicate: Predicate<K>): Predicate;
-/** Select a spec synchronously. A thrown error or thenable return makes validation fail. */
+/** Select a spec synchronously. A thrown error uses the predicate error message
+ * rules. Returning a thenable also makes validation fail. */
 export function flex<T>(
   factory: (value: T, getFrom: GetFrom) => Spec<T>
 ): FlexSpec<T>;

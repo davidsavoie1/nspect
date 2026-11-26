@@ -93,7 +93,7 @@ const spec = async (value) => {
 };
 ```
 
-For a thrown or rejected value, NSpect uses its non-blank `message` or the configurable `failed` message. It also logs the original value when `console.error` is available.
+For a thrown or rejected value, NSpect uses the first non-blank string from `reason` or `message`, in that order, then falls back to the configurable `failed` message. It also logs the original value when `console.error` is available.
 
 ## Messages
 
