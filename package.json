@@ -1,6 +1,6 @@
 {
   "name": "nspect",
-  "version": "0.0.5",
+  "version": "0.0.5+DEV.1",
   "description": "Composable validation with same shape value and schema",
   "homepage": "https://davidsavoie1.github.io/nspect",
   "repository": {
@@ -31,20 +31,20 @@
     },
     "./react": {
       "types": "./src/frameworks/react.d.ts",
-      "default": "./src/frameworks/react.js"
+      "default": "./react.js"
     },
     "./svelte": {
       "types": "./src/frameworks/svelte.d.ts",
-      "svelte": "./src/frameworks/svelte.svelte.js",
-      "default": "./src/frameworks/svelte.svelte.js"
+      "svelte": "./svelte.js",
+      "default": "./svelte.js"
     },
     "./vue": {
       "types": "./src/frameworks/vue.d.ts",
-      "default": "./src/frameworks/vue.js"
+      "default": "./vue.js"
     },
     "./specma": {
       "types": "./src/specmaAdapter.d.ts",
-      "default": "./src/specmaAdapter.js"
+      "default": "./specma.js"
     }
   },
   "types": "./src/index.d.ts",
@@ -55,7 +55,11 @@
     "test": "vitest run --experimental.viteModuleRunner=false"
   },
   "files": [
-    "src"
+    "src",
+    "react.js",
+    "svelte.js",
+    "vue.js",
+    "specma.js"
   ],
   "devDependencies": {
     "@eslint/js": "^10.0.1",
