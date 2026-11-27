@@ -1,11 +1,5 @@
 import { equal } from "./equal.js";
-import {
-  getFromValue,
-  isColl,
-  isFunc,
-  then,
-  typeOf,
-} from "./util.js";
+import { getFromValue, isColl, isFunc, then, typeOf } from "./util.js";
 import { DEPS, DEPS_SEPARATOR } from "./constants.js";
 import { checkPred } from "./pred.js";
 

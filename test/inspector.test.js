@@ -2,8 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import nspect from "./nspect.js";
 
-const { ALLOW_EMPTY, ALLOW_NULL, DEFINED, nspector, or, spread } =
-  nspect;
+const { ALLOW_EMPTY, ALLOW_NULL, DEFINED, nspector, or, spread } = nspect;
 
 function observeRoot(inspector) {
   let createCursor;

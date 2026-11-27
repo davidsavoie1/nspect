@@ -73,7 +73,7 @@ Validation is described by three independent trees:
 - `required` describes which values must be present and which empty values are accepted;
 - `selection` limits validation and projection to a subset of the value.
 
-Predicates return `true` when valid. Any other returned value is a failure reason. Throwing or rejecting signals an execution failure and is propagated to the caller; it is not converted into a validation error.
+Predicates return `true` when valid. Any other result signals invalidity. If a predicate throws or rejects during inspection, NSpect reports a validation error using the first non-blank string from the error's `reason` or `message`, or the configured `failed` fallback. NSpect also logs the original error when `console.error` is available.
 
 ## Supported collection shapes
 
@@ -100,4 +100,4 @@ All three form helpers expose the inspector methods. Call `form.submit()` to val
 
 ## License
 
-[ISC](https://github.com/davidsavoie1/nspect/blob/main/package.json)
+[ISC](https://github.com/davidsavoie1/nspect/blob/main/LICENSE)
