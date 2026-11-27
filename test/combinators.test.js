@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import nspect from "./nspect.js";
 
-const { and, flex, inspect, isOpt, opt, or } = nspect;
+const { and, flex, inspect, isOpt, opt, or, spread } = nspect;
 
 const wait = (milliseconds, value) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds, value));
@@ -187,6 +187,21 @@ describe("and", () => {
     expect(Object.keys(second)).toEqual(["second"]);
     expect(combined).not.toBe(first);
     expect(combined).not.toBe(second);
+  });
+
+  it("does not attach a combined predicate to a single source collection", () => {
+    const documentIds = spread((id) => typeof id === "string");
+    const itemSetIds = and(
+      documentIds,
+      (ids) => ids.length > 0 || "must contain at least one item"
+    );
+
+    expect(inspect({ spec: itemSetIds, value: [] }).valid).toBe(false);
+    expect(inspect({ spec: documentIds, value: [] }).valid).toBe(true);
+    expect(inspect({ spec: itemSetIds, value: [1] }).valid).toBe(false);
+    expect(inspect({ spec: itemSetIds, value: ["document-id"] }).valid).toBe(
+      true
+    );
   });
 });
 

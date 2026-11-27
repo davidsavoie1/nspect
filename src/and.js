@@ -34,8 +34,9 @@ export function and(...specs) {
 
   if (collSpecs.length < 1) return pred;
 
-  /* No reduce seed so that first collection becomes the base spec. */
-  const collSpec = collSpecs.reduce(combineCollSpecs);
+  /* Start from a fresh collection so attaching the combined predicate does not
+   * mutate the first (or only) source spec. */
+  const collSpec = collSpecs.reduce(combineCollSpecs, newColl(collSpecs[0]));
 
   const collWithPred = setPred(pred, collSpec);
 
