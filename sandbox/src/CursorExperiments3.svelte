@@ -1,16 +1,20 @@
 <script module>
-  import { clsBtn, clsBtnError, clsBtnPrimary } from "./classes";
-  import { and, nspector, opt, spread } from "../../src";
-  import { gt, string } from "./preds";
+  import { clsBtn, clsBtnBase, clsBtnError, clsBtnPrimary } from "./classes";
+  import { and, addReason, nspector, opt, spread } from "../../src";
+  import { gt, number, string } from "./preds";
   import { twMerge } from "tailwind-merge";
 
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
   const VALUES = [
+    // { numbers: [1, "2", 3] },
+    // { numbers: [1, 3, "2"] },
     { a: 1, b: 9, children: [{ x: "foo" }] },
     { a: 2, b: "8" },
-    { a: 3, b: "7", children: [{ x: 42 }] },
-    { a: 14, b: "6", children: [42, { x: 42, y: new Map() }] },
+    { a: 3, b: "8", children: [{ x: 42 }] },
+    { a: 14, b: "8", children: [42, { x: 42, y: new Map() }] },
     { a: 4, b: 6, children: [43, { x: "bar" }] },
-    { a: 5, b: "5", children: [{ x: "bar" }] },
+    { a: 5, b: 6, children: [{ x: "bar" }] },
     { a: 6, b: "4" },
     { a: 7, b: 3 },
     { a: 8, b: "2" },
@@ -18,26 +22,21 @@
 </script>
 
 <script>
-  const isTHEAnswer = (x) => x === 42 || "n'est pas la réponse";
+  const isTHEAnswer = addReason((x) => x === 42, "n'est pas la réponse!!");
 
   const spec = {
     a: gt(5),
-    b: string,
+    b: (v) => sleep(1000).then(string(v)),
     children: and(
       [isTHEAnswer],
       (arr) => arr.length >= 2 || "doit avoir plus d'éléments",
       spread({ x: isTHEAnswer })
     ),
+    numbers: spread(number),
   };
 
-  console.log(spec);
-
   const inspector = nspector({
-    ensure: {
-      children: spread(
-        opt((v) => (v && typeof v === "object" ? { y: 1 } : undefined))
-      ),
-    },
+    latent: false,
     required: { children: 1 },
     spec,
     value: { a: 0, children: [] },
@@ -49,6 +48,8 @@
   const value = $derived(VALUES[index]);
 
   $effect(() => void inspector.inspect(value));
+
+  $inspect($inspector("children").required);
 </script>
 
 <div class="p-4">
@@ -66,10 +67,10 @@
     class={clsBtn}
     type="button"
     onclick={() => {
-      console.log(inspector.inspect().errors);
+      console.log(inspector.inspect().inspection);
     }}
   >
-    Inspect
+    Log
   </button>
 
   <button
@@ -79,6 +80,10 @@
   >
     Soumettre
   </button>
+
+  {#if $inspector.pending}
+    <span>Inspecting...</span>
+  {/if}
 </div>
 
 <div class="flex gap-x-4">
@@ -87,11 +92,27 @@
     <div>b: {$inspector("b").reason}</div>
 
     {const children_ = $derived($inspector("children"))}
-    <div>children: {children_.reason}</div>
+    <div>
+      <button
+        class={twMerge(clsBtnBase, children_.active && "text-green-700")}
+        title="Activer/Désactiver"
+        onclick={() => {
+          children_.activate(!children_.active);
+        }}>children</button
+      >: {children_.reason}
+    </div>
 
     {#each value.children as child, index (index)}
       {const child_ = $derived(children_(index))}
-      <div>child[{index}]: {child_.reason}</div>
+      <div>
+        <button
+          class={twMerge(clsBtnBase, child_.active && "text-green-700")}
+          title="Activer/Désactiver"
+          onclick={() => {
+            child_.activate(!child_.active);
+          }}>child[{index}]</button
+        >: {child_.reason}
+      </div>
       <div>child[{index}].x: {child_("x").reason}</div>
       <div>child[{index}].y: {child_("y").reason}</div>
     {/each}

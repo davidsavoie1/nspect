@@ -1,6 +1,6 @@
 <script context="module">
   import { configure } from "svelte-specma";
-  import * as specma from "nspect";
+  import * as specma from "nspect/specma";
   import { specable } from "svelte-specma";
 
   import SpecableField from "./SpecableField.svelte";

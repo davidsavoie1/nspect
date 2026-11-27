@@ -3,8 +3,7 @@ import { setMessages } from "nspect";
 
 setMessages({
   isInvalid: "est invalide",
-  isMissing: "est nécessaire",
-  isRequired: "est obligatoire",
+  isRequired: "est nécessaire",
 });
 
 // import "./src/experiment";
@@ -12,4 +11,4 @@ setMessages({
 import App from "./src/App.svelte";
 import { mount } from "svelte";
 
-mount(App, { target: document.getElementById("app") })
+mount(App, { target: document.getElementById("app") });
