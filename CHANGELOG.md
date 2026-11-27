@@ -1,6 +1,6 @@
 # Changelog
 
-## NEXT
+## [0.2.0] - 2026-11-27
 
 This release reworks the validation engine, result model, and stateful inspector. It also adds first-party form integrations and TypeScript declarations across all public entry points.
 
