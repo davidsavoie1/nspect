@@ -1,3 +1,4 @@
+import { spread } from "nspect";
 import { expect, it, vi } from "vitest";
 import { check, conform, select, validate } from "nspect/specma";
 
@@ -13,6 +14,25 @@ it("reports a nested Specma failure and formats its path", () => {
   });
   expect(check(spec, value)).toBe("'name' too short");
   expect(() => conform(spec, value)).toThrow("'name' too short");
+});
+
+it("reports a failure after a valid entry in an array", () => {
+  const spec = {
+    choices: spread({
+      value: (value) => typeof value === "number" || "doit être un nombre",
+    }),
+  };
+  const value = { choices: [{ value: 1 }, { value: null }] };
+
+  expect(validate(spec, value)).toMatchObject({
+    valid: false,
+    reason: "doit être un nombre",
+    failedPath: ["choices", 1, "value"],
+    failedValue: null,
+  });
+  expect(() => conform(spec, value)).toThrow(
+    "'choices.1.value' doit être un nombre"
+  );
 });
 
 it("notifies legacy callbacks when asynchronous validation settles", async () => {

@@ -1,8 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import nspect from "./nspect.js";
+import { mapColl } from "../src/util.js";
 
 const { inspect, spread } = nspect;
+
+it("preserves array holes when mapping collection entries", () => {
+  const value = new Array(4);
+  value[1] = undefined;
+  value[2] = "present";
+
+  const result = mapColl((entry) => entry, value);
+
+  expect(result).toStrictEqual(value);
+});
 
 describe("spread", () => {
   it.each([

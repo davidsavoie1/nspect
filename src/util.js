@@ -45,7 +45,9 @@ export const polymorph =
   };
 
 export const entries = polymorph({
-  array: (arr) => arr.map((v, i) => [i, v]),
+  /* map would preserve holes in the list of pairs. flatMap skips them
+   * while keeping the original index in each pair. */
+  array: (arr) => arr.flatMap((value, index) => [[index, value]]),
   map: (map) => Array.from(map.entries()),
   object: (obj) => Object.entries(obj),
   _: () => [],
@@ -156,7 +158,7 @@ export function mergePaths(...paths) {
 }
 
 export function mapColl(fn, coll) {
-  const targetColl = newColl(coll);
+  const targetColl = isArr(coll) ? new Array(coll.length) : newColl(coll);
 
   for (const [k, v] of entries(coll)) {
     setInPlace(k, fn(v, k, coll), targetColl);
