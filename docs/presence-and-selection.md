@@ -89,6 +89,35 @@ select(publicFields, user);
 
 Explicit keys override the spread default.
 
+## Automatic selection with `autoSelect`
+
+Use `autoSelect` when the spec and presence rules already describe the fields
+you want to keep. It derives the selection recursively from the rules resolved
+for the current input, including `flex()` specs and conditional presence rules.
+You can use it for the whole input or for a single branch.
+
+```js
+import { autoSelect, select } from "nspect";
+
+const value = { id: 1, profile: { name: "Ada", privateNote: "Draft" } };
+const spec = { profile: { name: (value) => typeof value === "string" } };
+const selection = { id: true, profile: autoSelect };
+
+select(selection, value, { spec }); // { id: 1, profile: { name: "Ada" } }
+```
+
+A collection with no rules describing its children is kept as a whole. For an
+explicit field list, combine `autoSelect` with a selection tree as above.
+
+## Custom selection functions
+
+A selection function runs synchronously at the node where it is placed. It
+receives `{ spec, required, value, getFrom, key, path, rootValue }` and returns a
+selection rule. The spec is resolved for that node, and the presence rules are
+already expanded. `getFrom()` can read the original input, including excluded
+fields. Pass `{ spec, required }` as the third argument to standalone `select()`
+when the selection depends on those rules.
+
 ## Selection during validation and submission
 
 When passed to `inspect()`, selection prevents both spec and presence validation outside its scope. Stateful inspectors also use selection when detecting changes and, by default, before calling their submit handler. Set `selectOnSubmit: false` to submit the original value while validation remains selected.

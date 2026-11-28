@@ -90,9 +90,17 @@ Presence symbols that respectively allow the empty string, allow `null`, or allo
 
 Check a presence rule directly. Options are `required`, `value`, and an optional typed `path`.
 
-### `select(selection, value)`
+### `autoSelect(context)`
+
+Derive a selection from the resolved spec and presence rules in the node's
+context. Pass the function as `selection: autoSelect` or place it
+inside a selection tree. See [automatic selection](presence-and-selection.md#automatic-selection-with-autoselect).
+
+### `select(selection, value, { spec, required }?)`
 
 Project an object, array, or map through a selection tree. `undefined` and `true` select everything; other falsy roots select nothing.
+Supply the optional rules when using `autoSelect` or a custom selection
+function that depends on `spec` or `required`.
 
 ## Reasons and messages
 

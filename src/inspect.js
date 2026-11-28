@@ -30,7 +30,7 @@ import {
   isInspectionValid,
   isResult,
 } from "./results.js";
-import { select } from "./select.js";
+import { hasDynamicSelection, resolveSelection, select } from "./select.js";
 import { getSpread } from "./spreadHelpers.js";
 import {
   combineSyncPreds,
@@ -49,17 +49,34 @@ export function inspect({
   stopEarly = false, // Should validation stop as soon as an error is encountered,
   value,
 }) {
-  const expandedRequired = expandRequired(select(selection, required), value);
+  const dynamic = hasDynamicSelection(selection);
+  const expandedRequired = expandRequired(
+    /* If selection is not dynamic, preselect `required` */
+    dynamic ? required : select(selection, required),
+    value
+  );
 
-  return inspectSpec({
+  const selectionPlan = dynamic
+    ? resolveSelection({ required: expandedRequired, selection, spec, value })
+    : undefined;
+
+  const inspection = inspectSpec({
     explained: true,
     required: expandedRequired,
     rootValue: value,
     selection,
+    selectionPlan,
+    dynamicSelection: dynamic,
     spec,
     stopEarly,
     value,
   });
+  return selectionPlan
+    ? then(inspection, (result) => ({
+        ...result,
+        projectedValue: selectionPlan.value,
+      }))
+    : inspection;
 }
 
 /* Return the inspection synchronously or throw if it requires a thenable. */
@@ -76,13 +93,22 @@ export function inspectSpec({
   path = [],
   required = undefined,
   rootValue = undefined,
-  selection = true,
+  selection: selectionArg = true,
+  selectionPlan = undefined,
+  dynamicSelection = false,
   spec: specArg = undefined,
   stopEarly = false, // Should validation stop as soon as an error is encountered,
   value = undefined,
 } = {}) {
   /* PREPARATION */
-  const spec = unflex(specArg, value, getFrom);
+  const selection = selectionPlan ? selectionPlan.selection : selectionArg;
+  if (dynamicSelection && !selection) return enhanceResult(undefined);
+
+  /* Dynamic plan nodes already resolved their flex spec during projection. */
+  const spec = selectionPlan?.children
+    ? selectionPlan.spec
+    : unflex(specArg, value, getFrom);
+
   const shouldValidate =
     !!selection && (hasRequiredRule(required) || value !== undefined);
 
@@ -215,6 +241,8 @@ export function inspectSpec({
         required: get(k, required),
         rootValue,
         selection: subSelection,
+        selectionPlan: selectionPlan?.children?.get(k),
+        dynamicSelection,
         spec: get(k, spec) ?? getSpread(spec),
         stopEarly,
         value: subVal,

@@ -22,6 +22,6 @@ export {
   DEFINED,
   satisfiesRequired,
 } from "./required.js";
-export { select } from "./select.js";
+export { autoSelect, select } from "./select.js";
 export { spread } from "./spread.js";
 export { getSpread } from "./spreadHelpers.js";

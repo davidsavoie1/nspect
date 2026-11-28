@@ -52,6 +52,33 @@ inspection.error.message; // "age must be at least 18"
 - Use `conform()` to return the valid value or throw an `Error`.
 - Use `inspector()` for forms and other long-lived values that benefit from subscriptions, activation, submission, and incremental revalidation.
 
+## Derive a selection with `autoSelect`
+
+Use `selection: autoSelect` to keep the fields described by `spec` and
+`required` without maintaining a separate list of fields. The selection
+follows the rules resolved for the current value, including dynamic rules.
+
+```js
+import { autoSelect, conform, select } from "nspect";
+
+const spec = { name: (value) => typeof value === "string" };
+const required = { id: true };
+const value = { id: 1, name: "Ada", extra: true };
+const selection = autoSelect;
+
+select(selection, value, { spec, required }); // { id: 1, name: "Ada" }
+conform({ selection, spec, required, value }); // { id: 1, name: "Ada" }
+```
+
+With dynamic selection, excluded nodes skip validation. Predicates on retained
+nodes receive their original values, and `getFrom()` can read the full input.
+`inspect()` exposes the projection as `projectedValue`. An inspector compares
+independently projected values in `changed()` and uses the current projection
+for submission when `selectOnSubmit` is enabled.
+
+See [automatic and custom selection](docs/presence-and-selection.md#automatic-selection-with-autoselect)
+for nested usage and the context available to a selection function.
+
 ## Documentation
 
 - [Getting started](https://github.com/davidsavoie1/nspect/blob/main/docs/getting-started.md)

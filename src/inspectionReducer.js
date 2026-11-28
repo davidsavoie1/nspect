@@ -48,12 +48,26 @@ export function inspectionReducer(
     prevRootValue = undefined,
     required = undefined,
     rootValue = undefined,
-    selection = true,
+    selection: selectionArg = true,
+    selectionPlan = undefined,
+    dynamicSelection = false,
     spec: specArg = undefined,
   } = {}
 ) {
   /* PREPARATION */
-  const spec = unflex(specArg, nextValue, getFrom);
+  const selection = selectionPlan ? selectionPlan.selection : selectionArg;
+  if (dynamicSelection && !selection) {
+    return {
+      active,
+      required,
+      value: nextValue,
+      differs: !equal(prevAcc.value, nextValue),
+    };
+  }
+
+  const spec = selectionPlan?.children
+    ? selectionPlan.spec
+    : unflex(specArg, nextValue, getFrom);
 
   const {
     active: prevActive,
@@ -73,7 +87,8 @@ export function inspectionReducer(
     rootValue,
   });
 
-  const invalidated = activated || depChanged;
+  /* A selector can change which rules apply even when this value is unchanged. */
+  const invalidated = dynamicSelection || activated || depChanged;
 
   const shouldValidate =
     !!selection && (hasRequiredRule(required) || nextValue !== undefined);
@@ -218,6 +233,8 @@ export function inspectionReducer(
               required: get(k, required),
               rootValue,
               selection: subSelection,
+              selectionPlan: selectionPlan?.children?.get(k),
+              dynamicSelection,
               spec: get(k, spec) ?? getSpread(spec),
             }),
             (subReduced) => {
@@ -246,14 +263,16 @@ export function inspectionReducer(
       }
     ),
     ({ differs, deps, res, value }) => {
-      const metaRes = checkMeta(value);
+      /* Collection predicates see the full input when selection is dynamic. */
+      const inspectedValue = dynamicSelection ? nextValue : value;
+      const metaRes = checkMeta(inspectedValue);
       return then(
         !isActive || !shouldValidate
           ? undefined
           : metaRes !== true
             ? metaRes
             : invalidated || differs
-              ? validateOwn(value)
+              ? validateOwn(inspectedValue)
               : getOwn(prevRes),
         (ownRes) => {
           const baseReturn = {
@@ -261,7 +280,7 @@ export function inspectionReducer(
             deps,
             differs,
             required,
-            value,
+            value: inspectedValue,
           };
 
           if (ownDeps) deps[DEPS] = ownDeps;
@@ -277,7 +296,7 @@ export function inspectionReducer(
 
           if (ownRes !== undefined) res[OWN] = ownRes;
 
-          const errors = flatMapErrors(entries(res), ownRes, value);
+          const errors = flatMapErrors(entries(res), ownRes, inspectedValue);
           if (errors.length > 0) res[ERRORS] = errors;
 
           return {

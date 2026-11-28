@@ -40,10 +40,31 @@ export type Selection =
   | boolean
   | null
   | undefined
-  | Predicate
+  | SelectionFn
   | { readonly [key: string]: Selection }
   | readonly Selection[]
   | ReadonlyMap<unknown, Selection>;
+
+type StaticSelection =
+  | boolean
+  | null
+  | undefined
+  | { readonly [key: string]: StaticSelection }
+  | readonly StaticSelection[]
+  | ReadonlyMap<unknown, StaticSelection>;
+
+export interface SelectionContext {
+  value: unknown;
+  spec: Spec;
+  required: ExpandedPresenceRule;
+  getFrom: GetFrom;
+  key: unknown;
+  path: Path;
+  rootValue: unknown;
+}
+
+export type SelectionFn = (context: SelectionContext) => Selection;
+export function autoSelect(context: SelectionContext): Selection;
 
 export const ALLOW_EMPTY: unique symbol;
 export const ALLOW_NULL: unique symbol;
@@ -115,6 +136,8 @@ export interface Inspection<T = unknown> {
   reasons: unknown[];
   result: unknown;
   value: T;
+  /** Projection produced when the selection contains functions. */
+  projectedValue?: T | Projected<T>;
 }
 
 /** Returns immediately when the inspected rules are synchronous. */
@@ -126,7 +149,12 @@ export { inspect as nspect };
 export function inspectSync<T>(options: InspectOptions<T>): Inspection<T>;
 /** Returns true or the first non-empty failure message, which may be structured. */
 export function check<T>(options: InspectOptions<T>): MaybeAsync<true | {}>;
-export function conform<T>(options: InspectOptions<T>): MaybeAsync<T>;
+export function conform<T>(
+  options: InspectOptions<T> & { selection?: StaticSelection }
+): MaybeAsync<T>;
+export function conform<T>(
+  options: InspectOptions<T>
+): MaybeAsync<T | Projected<T> | undefined>;
 export function isValid<T>(options: InspectOptions<T>): MaybeAsync<boolean>;
 
 export interface CursorInspection<T = unknown> extends Omit<
@@ -223,11 +251,21 @@ export type Projected<T> =
           ? { [K in keyof T]?: Projected<T[K]> }
           : T;
 
-export function select<T>(selection: true | undefined, value: T): T;
-export function select(selection: false | null, value: unknown): undefined;
+export type SelectionRules<T = unknown> = Pick<Rules<T>, "spec" | "required">;
+export function select<T>(
+  selection: true | undefined,
+  value: T,
+  rules?: SelectionRules<T>
+): T;
+export function select<T>(
+  selection: false | null,
+  value: T,
+  rules?: SelectionRules<T>
+): undefined;
 export function select<T>(
   selection: Selection,
-  value: T
+  value: T,
+  rules?: SelectionRules<T>
 ): T | Projected<T> | undefined;
 export function satisfiesRequired(options: {
   path?: Path;

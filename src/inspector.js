@@ -3,7 +3,7 @@ import { childActivation, isNodeActive, setActivation } from "./activation.js";
 import { inspectionReducer } from "./inspectionReducer.js";
 import { expandRequired } from "./required.js";
 import { explain } from "./results.js";
-import { select } from "./select.js";
+import { hasDynamicSelection, resolveSelection, select } from "./select.js";
 import {
   get,
   getPath,
@@ -35,11 +35,14 @@ export function inspector({
   let state = {};
   let publishedCursor = createCursor(state);
 
+  const dynamicSelection = hasDynamicSelection(selection);
   const baseArgs = {
-    required: select(selection, required),
+    required: dynamicSelection ? required : select(selection, required),
     selection,
-    spec: select(selection, spec),
+    spec: dynamicSelection ? spec : select(selection, spec),
   };
+  /* Submission reuses the projection belonging to its completed cursor. */
+  const projections = new WeakMap();
 
   let revision = 0;
 
@@ -50,6 +53,7 @@ export function inspector({
     const expandedRequired = expandRequired(baseArgs.required, nextValue);
 
     const newRevision = ++revision;
+    let selectionPlan;
 
     function complete(reduced) {
       /* Callers can still read an older result, but it cannot update subscribers. */
@@ -58,7 +62,7 @@ export function inspector({
       }
 
       state = reduced;
-      return publish();
+      return publish({}, selectionPlan);
     }
 
     /** @returns {never} */
@@ -69,11 +73,21 @@ export function inspector({
 
     let result;
     try {
+      if (dynamicSelection) {
+        selectionPlan = resolveSelection({
+          required: expandedRequired,
+          selection,
+          spec,
+          value: nextValue,
+        });
+      }
       result = inspectionReducer({ ...state, value: prevValue }, nextValue, {
         prevRootValue: prevValue,
         rootValue: nextValue,
         ...baseArgs,
         required: expandedRequired,
+        selectionPlan,
+        dynamicSelection,
         active,
       });
     } catch (error) {
@@ -88,9 +102,10 @@ export function inspector({
     return completion;
   }
 
-  function publish({ valid = undefined } = {}) {
+  function publish({ valid = undefined } = {}, selectionPlan) {
     /* Create a new root cursor */
     const rootCursor = createCursor(state, valid);
+    if (selectionPlan) projections.set(rootCursor, selectionPlan.value);
 
     /* Save current root cursor so it can be subscribed to */
     publishedCursor = rootCursor;
@@ -128,7 +143,11 @@ export function inspector({
     activatePath,
 
     changed(initialValue, value) {
-      return !equal(select(selection, initialValue), select(selection, value));
+      const context = { spec, required };
+      return !equal(
+        select(selection, initialValue, context),
+        select(selection, value, context)
+      );
     },
 
     inspect(newValue = state.value) {
@@ -189,7 +208,9 @@ export function inspector({
         (cursor) => {
           if (cursor.valid && !cursor.expired) {
             const valueToSubmit = selectOnSubmit
-              ? select(selection, newValue)
+              ? dynamicSelection
+                ? projections.get(cursor)
+                : select(selection, newValue)
               : newValue;
 
             return submit(valueToSubmit, this);

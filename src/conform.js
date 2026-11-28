@@ -22,7 +22,11 @@ export function conform({
 }
 
 function interpretConform(result) {
-  if (result.valid === true) return result.value;
+  if (result.valid === true) {
+    return Object.hasOwn(result, "projectedValue")
+      ? result.projectedValue
+      : result.value;
+  }
   throw Object.assign(new Error(result.error.message), {
     details: result.error,
   });
