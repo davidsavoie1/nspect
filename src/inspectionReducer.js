@@ -44,6 +44,7 @@ export function inspectionReducer(
   {
     active = undefined,
     key = undefined,
+    messages = undefined,
     path = [],
     prevRootValue = undefined,
     required = undefined,
@@ -99,7 +100,10 @@ export function inspectionReducer(
   /* Create a predicate function that will check synchronously all "meta" data,
    * such as presence, requirement or collection type. */
   const checkMeta = tagAsResult(
-    combineSyncPreds(createRequiredPred(required), createCollTypePred(collType))
+    combineSyncPreds(
+      createRequiredPred(required, messages),
+      createCollTypePred(collType)
+    )
   );
 
   const ownPred = getPred(spec);
@@ -135,7 +139,14 @@ export function inspectionReducer(
   /* Prepare a predicate function to validate own predicate. */
   const validateOwn = (x) => {
     if (!isActive) return undefined;
-    return validatePred(x, { getFrom, key, path, pred: ownPred, rootValue });
+    return validatePred(x, {
+      getFrom,
+      key,
+      messages,
+      path,
+      pred: ownPred,
+      rootValue,
+    });
   };
 
   /* EXECUTION */
@@ -228,6 +239,7 @@ export function inspectionReducer(
             inspectionReducer(subAcc, subVal, {
               active: childActivation(active, k),
               key: k,
+              messages,
               path: [...path, k],
               prevRootValue,
               required: get(k, required),

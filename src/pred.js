@@ -20,32 +20,33 @@ export function setPred(pred, coll) {
 }
 
 /* Execution failures become invalid predicate answers. */
-export function checkPred(pred, ...args) {
+export function checkPred(pred, value, getFrom, options) {
+  const { messages } = options || {};
   const defaultReason = pred.name
     ? `failed '${pred.name}'`
-    : getMessage("isInvalid");
+    : getMessage("isInvalid", messages);
 
   try {
-    const answer = pred(...args);
+    const answer = pred(value, getFrom, options);
     if (isPromise(answer)) {
       return Promise.resolve(answer).then(
         (result) => result || defaultReason,
-        errorToReason
+        (error) => errorToReason(error, messages)
       );
     }
     return answer || defaultReason;
   } catch (error) {
-    return errorToReason(error);
+    return errorToReason(error, messages);
   }
 }
 
-export function errorToReason(error) {
+export function errorToReason(error, messages) {
   globalThis.console?.error?.(error);
 
   return (
     conformErrorMessage(error?.reason) ??
     conformErrorMessage(error?.message) ??
-    getMessage("failed")
+    getMessage("failed", messages)
   );
 }
 

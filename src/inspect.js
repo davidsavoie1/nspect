@@ -43,6 +43,7 @@ import {
  * returns its inspection directly; asynchronous predicates may defer it.
  */
 export function inspect({
+  messages = undefined,
   required = undefined,
   selection = undefined,
   spec,
@@ -62,6 +63,7 @@ export function inspect({
 
   const inspection = inspectSpec({
     explained: true,
+    messages,
     required: expandedRequired,
     rootValue: value,
     selection,
@@ -90,6 +92,7 @@ export function inspectSync(options) {
 export function inspectSpec({
   explained = false, // Should result be explained
   key = undefined,
+  messages = undefined,
   path = [],
   required = undefined,
   rootValue = undefined,
@@ -118,7 +121,7 @@ export function inspectSpec({
   /* Create a predicate function that will check synchronously all "meta" data,
    * such as presence, requirement or collection type. */
   const checkMeta = combineSyncPreds(
-    createRequiredPred(required),
+    createRequiredPred(required, messages),
     createCollTypePred(collType)
   );
 
@@ -138,7 +141,7 @@ export function inspectSpec({
 
   /* Prepare a predicate function to validate own predicate. */
   const validateOwn = (x) =>
-    validatePred(x, { getFrom, key, path, pred: ownPred, rootValue });
+    validatePred(x, { getFrom, key, messages, path, pred: ownPred, rootValue });
 
   /* EXECUTION */
 
@@ -237,6 +240,7 @@ export function inspectSpec({
 
       return inspectSpec({
         key: k,
+        messages,
         path: [...path, k],
         required: get(k, required),
         rootValue,

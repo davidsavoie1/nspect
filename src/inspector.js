@@ -19,6 +19,7 @@ import {
  * immediately, then receive updates as inspections start and settle.
  */
 export function inspector({
+  messages,
   required,
   selection,
   spec,
@@ -37,6 +38,7 @@ export function inspector({
 
   const dynamicSelection = hasDynamicSelection(selection);
   const baseArgs = {
+    messages,
     required: dynamicSelection ? required : select(selection, required),
     selection,
     spec: dynamicSelection ? spec : select(selection, spec),

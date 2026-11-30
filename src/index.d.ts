@@ -10,6 +10,7 @@ export interface GetFrom {
 
 export interface PredicateContext {
   key?: unknown;
+  messages?: Messages;
   path?: Path;
   rootValue?: unknown;
 }
@@ -98,6 +99,8 @@ export interface Rules<T = unknown> {
 }
 
 export interface InspectOptions<T = unknown> extends Rules<T> {
+  /** Override default messages for this inspection. */
+  messages?: Messages;
   value: T;
   /** Return on the first observed validation failure. Defaults to false. */
   stopEarly?: boolean;
@@ -174,6 +177,8 @@ export interface Cursor<T = unknown, Root = T> extends CursorInspection<T> {
 }
 
 interface InspectorBaseOptions<T, R> extends Rules<T> {
+  /** Override default messages for this inspector. */
+  messages?: Messages;
   latent?: boolean;
   onSubmitPrevented?: (
     cursor: Cursor<T | undefined>,

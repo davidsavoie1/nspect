@@ -10,7 +10,7 @@ This page is a compact index. The thematic guides explain behavior and trade-off
 
 ### `inspect(options)` / `nspect(options)`
 
-Inspect `options.value` with optional `spec`, `required`, `selection`, and `stopEarly`. Returns an `Inspection` directly or as a promise when an asynchronous predicate is encountered.
+Inspect `options.value` with optional `spec`, `required`, `selection`, `messages`, and `stopEarly`. Returns an `Inspection` directly or as a promise when an asynchronous predicate is encountered.
 
 ### `inspectSync(options)`
 
@@ -32,7 +32,7 @@ Return the original valid value. Throw or reject with an `Error` whose `details`
 
 ### `inspector(options)` / `nspector(options)`
 
-Create an incremental, subscribable inspector. Options include `spec`, `required`, `selection`, `latent`, `selectOnSubmit`, `submit`, and `onSubmitPrevented`.
+Create an incremental, subscribable inspector. Options include `spec`, `required`, `selection`, `messages`, `latent`, `selectOnSubmit`, `submit`, and `onSubmitPrevented`.
 
 Its methods are `inspect`, `reinspect`, `reset`, `changed`, `activate`, `activatePath`, `submit`, `getSnapshot`, and `subscribe`. See [stateful inspectors](https://github.com/davidsavoie1/nspect/blob/main/docs/stateful-inspectors.md).
 
@@ -104,6 +104,24 @@ function that depends on `spec` or `required`.
 
 ## Reasons and messages
 
+Pass a `messages` map to `inspect`, `inspectSync`, `check`, `conform`, or `isValid` to override defaults for one call. Pass it to `inspector` to use the same overrides for that instance. Predicates can read the map through `context.messages`.
+
+```js
+check({
+  value: {},
+  required: { email: true },
+  messages: { isRequired: "must be filled in" },
+}); // "email must be filled in"
+```
+
+| Key          | When it supplies the reason                                                            |
+| ------------ | -------------------------------------------------------------------------------------- |
+| `isRequired` | A required value is missing.                                                           |
+| `isInvalid`  | An anonymous predicate returns a falsy result or a generic invalid fallback is needed. |
+| `failed`     | A predicate or flex resolver fails without a non-blank `reason` or `message`.          |
+
+Explicit failure reasons and named predicates' default reasons retain priority. Missing or empty local entries fall back to the global messages.
+
 ### `addReason(predicate, reason)`
 
 Adapt a unary truthy/falsy predicate, including an asynchronous one, into an NSpect predicate returning `true` or `reason`.
@@ -116,7 +134,7 @@ Both `addReason()` and `setReason()` throw a `TypeError` immediately if the pred
 
 ### `setMessages(messages?)`
 
-Merge global overrides for `isInvalid` and `isRequired` into the default messages.
+Merge global overrides for `isInvalid`, `isRequired`, and `failed` into the default messages.
 
 ### `getMessages()`
 

@@ -6,7 +6,7 @@ export const defaultMessages = {
   isRequired: "is required",
 };
 
-export function getMessage(key, messages = defaultMessages) {
+export function getMessage(key, messages = {}) {
   return messages[key] || defaultMessages[key];
 }
 

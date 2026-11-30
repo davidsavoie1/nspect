@@ -28,6 +28,8 @@ const state = validate(spec, value, {
 
 Unlike the main API's single options object, adapter functions accept `spec`, `value`, `options`, and an optional callback as positional arguments.
 
+Set `options.messages` to override default reasons for this validation, including required-field failures and predicate fallbacks. `validatePred(predicate, value, getFrom, options)` also accepts `options.messages` and passes it to the predicate context.
+
 A synchronous result contains `valid`, the projected `value`, and a resolved `promise`. An asynchronous validation immediately returns `{ valid: null, value, promise }`; the promise settles to the final result.
 
 ```js

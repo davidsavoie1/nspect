@@ -46,6 +46,7 @@ function inspectAlternative(spec, value, getFrom, options = {}) {
   return then(
     inspectSpec({
       key: options.key,
+      messages: options.messages,
       path: options.path,
       rootValue: options.rootValue ?? value,
       spec,

@@ -32,19 +32,21 @@ export { getSpread };
 const VALID = { valid: true, promise: Promise.resolve({ valid: true }) };
 
 export function validatePred(pred, value, getFrom, options) {
-  if (!pred) return interpretPredAnswer(true, value);
+  if (!pred) return interpretPredAnswer(true, value, options);
   const ans = checkPred(pred, value, getFrom, options);
-  return interpretPredAnswer(ans, value);
+  return interpretPredAnswer(ans, value, options);
 }
 
-function interpretPredAnswer(ans, value) {
+function interpretPredAnswer(ans, value, options) {
+  const { messages } = options || {};
+
   if (isResult(ans)) {
     const inspection = explain(ans, { value });
     if (inspection.valid) return VALID;
 
     return {
       valid: false,
-      reason: inspection.error?.reason ?? getMessage("isInvalid"),
+      reason: inspection.error?.reason ?? getMessage("isInvalid", messages),
     };
   }
 
@@ -54,14 +56,14 @@ function interpretPredAnswer(ans, value) {
     return {
       valid: null,
       promise: ans.then((promisedAns) => {
-        return interpretPredAnswer(promisedAns, value);
+        return interpretPredAnswer(promisedAns, value, options);
       }),
     };
   }
 
   return {
     valid: false,
-    reason: unwrapKeyReason(ans) || getMessage("isInvalid"),
+    reason: unwrapKeyReason(ans) || getMessage("isInvalid", messages),
   };
 }
 
@@ -186,7 +188,7 @@ export function validate(
   /* Translate Nspect's inspection into Specma's single-failure result.
    * Competing async failures follow Nspect's engine. */
   const result = then(
-    inspect({ spec, value, stopEarly: true }),
+    inspect({ messages, spec, value, stopEarly: true }),
     ({ valid, error }) => {
       if (valid) return { valid, value };
       const failedPath = error.path?.length ? error.path : undefined;

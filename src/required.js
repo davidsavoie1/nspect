@@ -104,9 +104,9 @@ export function hasRequiredRule(required) {
   return !!required && !isOpt(required);
 }
 
-export function createRequiredPred(required) {
+export function createRequiredPred(required, messages) {
   return (value) =>
-    checkRequired({ required, value }) || getMessage("isRequired");
+    checkRequired({ required, value }) || getMessage("isRequired", messages);
 }
 
 /* Internal verification. `required` should already be expanded. */

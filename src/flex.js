@@ -10,8 +10,9 @@ export function flex(getSpec) {
       const unflexed = getSpec(value, getFrom);
       return assertSync(unflexed, "A flex spec must resolve synchronously");
     } catch (error) {
-      const reason = errorToReason(error);
-      return () => reason;
+      /* Return a predicate that will return a failure reason using runtime messages */
+      return (_value, _getFrom, _options) =>
+        errorToReason(error, _options?.messages);
     }
   }
 
