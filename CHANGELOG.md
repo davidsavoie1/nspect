@@ -5,6 +5,7 @@
 - Add dynamic selection capabilities.
 - Expose `autoSelect` function to resolve selection from `required` and `spec`.
 - Support local validation message overrides per call or inspector.
+- Invalidate inspector validation when `required` changed.
 
 ---
 

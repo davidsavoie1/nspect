@@ -73,6 +73,7 @@ export function inspectionReducer(
   const {
     active: prevActive,
     deps: prevDeps,
+    required: prevRequired,
     res: prevRes,
     value: prevValue,
   } = prevAcc;
@@ -161,7 +162,7 @@ export function inspectionReducer(
       required,
     };
 
-    if (invalidated || differs) {
+    if (invalidated || differs || !equal(prevRequired, required)) {
       /* If value did change, return undefined when inactive,
        * invalid meta result if invalid
        * or validate next value. */
@@ -231,6 +232,7 @@ export function inspectionReducer(
               : {
                   active: childActivation(prevActive, k),
                   deps: get(k, prevDeps),
+                  required: get(k, prevRequired),
                   res: get(k, prevChildRes),
                   value: get(k, prevValue),
                 };
