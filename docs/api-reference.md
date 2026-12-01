@@ -184,7 +184,12 @@ Both `addReason()` and `setReason()` throw a `TypeError` immediately if the pred
 
 ### `setMessages(messages?)`
 
-Merge global overrides for `isInvalid`, `isRequired`, and `failed` into the default messages.
+Merge global overrides for default messages. Defaults are:
+
+- `failed`: "failed validation"
+- `isInvalid`: "is invalid"
+- `isRequired`: "is required"
+- `ofType`: "must be of type"
 
 ### `getMessages()`
 

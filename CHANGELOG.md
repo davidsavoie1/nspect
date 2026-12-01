@@ -1,5 +1,11 @@
 # Changelog
 
+## [NEXT]
+
+- Update documentation
+
+---
+
 ## [0.3.0] - 2026-11-30
 
 - Add dynamic selection capabilities.
