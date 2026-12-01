@@ -1,9 +1,9 @@
 # Changelog
 
-## [NEXT]
+## [0.3.0] - 2026-11-30
 
 - Add dynamic selection capabilities.
-- A selection mask alone no longer requires the value to have the same collection type.
+- Selection no longer requires the value to have the same collection type.
 - Inspections stop at excluded branches and return `undefined` for their results.
 - Expose `autoSelect` function to resolve selection from `required` and `spec`.
 - Support local validation message overrides per call or inspector.
