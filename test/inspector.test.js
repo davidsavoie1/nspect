@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import nspect from "./nspect.js";
 
-const { ALLOW_EMPTY, ALLOW_NULL, DEFINED, nspector, or, spread } = nspect;
+const { ALLOW_EMPTY, ALLOW_NULL, DEFINED, flex, nspector, or, spread } = nspect;
 
 function observeRoot(inspector) {
   let createCursor;
@@ -13,6 +13,27 @@ function observeRoot(inspector) {
 }
 
 describe("nspector", () => {
+  it("keeps excluded values accessible through cursors and dependent predicates", () => {
+    const buildSpec = vi.fn(() => () => "unexpected validation");
+    const inspector = nspector({
+      selection: { included: true },
+      spec: {
+        included: (_, getFrom) =>
+          getFrom("../excluded/deep") === 2 || "changed",
+        excluded: { deep: flex(buildSpec) },
+      },
+    });
+    const root = inspector.inspect({ included: 1, excluded: { deep: 2 } });
+    expect(root.valid).toBe(true);
+    expect(root.result).toHaveProperty("excluded", undefined);
+    expect(root("excluded")("deep").value).toBe(2);
+
+    const next = inspector.inspect({ included: 1, excluded: null });
+    expect(next("included").reason).toBe("changed");
+    expect(next("excluded")("deep").value).toBeUndefined();
+    expect(buildSpec).not.toHaveBeenCalled();
+  });
+
   it("exposes the published cursor with stable identity between notifications", async () => {
     const inspector = nspector({ spec: async () => true });
     const { getSnapshot, subscribe } = inspector;
@@ -232,6 +253,35 @@ describe("nspector", () => {
 
     inspector.inspect(2);
     expect(spec).toHaveBeenCalledTimes(2);
+  });
+
+  it("revalidates an unchanged scalar when its flex spec changes shape", () => {
+    let expectsObject = false;
+    const spec = flex(() => (expectsObject ? {} : () => true));
+    const inspector = nspector({ spec });
+
+    expect(inspector.inspect("same").valid).toBe(true);
+
+    expectsObject = true;
+    expect(inspector.inspect("same").reason).toBe("must be of type object");
+
+    expectsObject = false;
+    expect(inspector.inspect("same").valid).toBe(true);
+  });
+
+  it("lets a flex spec read a sibling value before validation", () => {
+    const spec = {
+      field: flex((_value, getFrom) =>
+        getFrom("../expectsObject") ? {} : () => true
+      ),
+    };
+    const inspector = nspector({ spec });
+
+    expect(
+      inspector.inspect({ field: "same", expectsObject: false }).valid
+    ).toBe(true);
+    const result = inspector.inspect({ field: "same", expectsObject: true });
+    expect(result("field").reason).toBe("must be of type object");
   });
 
   it.each([

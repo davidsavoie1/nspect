@@ -9,23 +9,21 @@ import {
   isArr,
   isColl,
   isFunc,
-  keys,
   setInPlace,
   then,
   typeOf,
 } from "./util.js";
 import { DEPS, DEPS_SEPARATOR, ERRORS, OWN } from "./constants.js";
-import { unflex } from "./flex.js";
+import { isFlex, unflex } from "./flex.js";
 import { getPred } from "./pred.js";
-import { createRequiredPred, hasRequiredRule } from "./required.js";
-import { flatMapErrors, isResult, tagAsResult } from "./results.js";
-import { getSpread } from "./spreadHelpers.js";
+import { flatMapErrors, isResult } from "./results.js";
+import { getNonSpreadKeys, getSpread } from "./spreadHelpers.js";
 import {
   anyDepChanged,
-  combineSyncPreds,
-  createCollTypePred,
+  inspectOwnValue,
   validatePred,
 } from "./inspectionHelpers.js";
+import { getSubSelection } from "./select.js";
 
 /**
  * @typedef {object} InspectionState
@@ -55,9 +53,12 @@ export function inspectionReducer(
     spec: specArg = undefined,
   } = {}
 ) {
+  let ownDeps;
+
   /* PREPARATION */
   const selection = selectionPlan ? selectionPlan.selection : selectionArg;
-  if (dynamicSelection && !selection) {
+
+  if (!selection) {
     return {
       active,
       required,
@@ -65,6 +66,8 @@ export function inspectionReducer(
       differs: !equal(prevAcc.value, nextValue),
     };
   }
+
+  const dynamicSpec = isFlex(specArg);
 
   const spec = selectionPlan?.children
     ? selectionPlan.spec
@@ -78,9 +81,10 @@ export function inspectionReducer(
     value: prevValue,
   } = prevAcc;
 
-  const prevIsActive = isNodeActive(prevActive);
   const isActive = isNodeActive(active);
-  const activated = !prevIsActive && isActive;
+  const activationChanged = isNodeActive(prevActive) !== isActive;
+
+  const requiredChanged = !equal(prevRequired, required);
 
   const depChanged = anyDepChanged({
     deps: prevDeps,
@@ -89,120 +93,66 @@ export function inspectionReducer(
     rootValue,
   });
 
-  /* A selector can change which rules apply even when this value is unchanged. */
-  const invalidated = dynamicSelection || activated || depChanged;
-
-  const shouldValidate =
-    !!selection && (hasRequiredRule(required) || nextValue !== undefined);
-
-  const firstColl = [spec, required, selection].find(isColl);
-  const collType = firstColl && typeOf(firstColl);
-
-  /* Create a predicate function that will check synchronously all "meta" data,
-   * such as presence, requirement or collection type. */
-  const checkMeta = tagAsResult(
-    combineSyncPreds(
-      createRequiredPred(required, messages),
-      createCollTypePred(collType)
-    )
-  );
-
-  const ownPred = getPred(spec);
-
-  let ownDeps;
-
-  /* Create `getFrom` pred validation second argument */
-  function getFrom(relPathOrFn) {
-    if (isFunc(relPathOrFn)) {
-      /* If a dependency is a function, set ownDeps to true so that
-       * result will always be invalidated, since we don't know
-       * what potential side-effect the function might invoke. */
-      ownDeps = true;
-      return relPathOrFn();
-    }
-
-    /* Keep track of dependencies so that, on next inspection,
-     * if any of those values changes, it will invalidate this result. */
-    if (isArr(relPathOrFn)) {
-      /* Typed paths may contain keys that cannot be serialized safely.
-       * Until dependencies use a typed representation too, conservatively
-       * invalidate the node on every inspection. */
-      ownDeps = true;
-    } else {
-      ownDeps = [ownDeps || "", relPathOrFn]
-        .filter((x) => x)
-        .join(DEPS_SEPARATOR);
-    }
-
-    return getFromValue(relPathOrFn, path, rootValue);
-  }
+  const invalidated =
+    dynamicSelection ||
+    dynamicSpec ||
+    activationChanged ||
+    requiredChanged ||
+    depChanged;
 
   /* Prepare a predicate function to validate own predicate. */
-  const validateOwn = (x) => {
-    if (!isActive) return undefined;
-    return validatePred(x, {
+  const validateOwn = (x) =>
+    validatePred(x, {
       getFrom,
       key,
       messages,
       path,
-      pred: ownPred,
+      pred: getPred(spec),
       rootValue,
     });
-  };
 
   /* EXECUTION */
 
   /* If not a collection, replace value entirely */
   if (!isColl(nextValue)) {
     const differs = !equal(prevValue, nextValue);
-    const metaRes = checkMeta(nextValue);
     const baseReturn = {
       active,
       differs,
       required,
     };
 
-    if (invalidated || differs || !equal(prevRequired, required)) {
-      /* If value did change, return undefined when inactive,
-       * invalid meta result if invalid
-       * or validate next value. */
-      return then(
-        !isActive || !shouldValidate
-          ? undefined
-          : metaRes !== true
-            ? metaRes
-            : validateOwn(nextValue),
+    const reusePrevious = !(invalidated || differs);
 
-        (nextRes) => ({
-          ...baseReturn,
-          deps: ownDeps,
-          res: nextRes,
-          value: nextValue,
-        })
-      );
-    } else {
-      /* If inactive or not to be validated, return undefined result. */
-      if (!isActive || !shouldValidate)
-        return {
-          ...prevAcc,
-          ...baseReturn,
-          res: undefined,
-        };
-
-      /* If meta result is invalid, return as new result. */
-      if (metaRes !== true)
-        return {
-          ...prevAcc,
-          ...baseReturn,
-          res: metaRes,
-        };
-
-      /* Otherwise, reuse previous result and accumulator value. */
+    if (reusePrevious) {
       return {
         ...prevAcc,
         ...baseReturn,
       };
     }
+
+    const ownRes = inspectOwnValue(nextValue, {
+      active: isActive,
+      messages,
+      required,
+      selection,
+      spec,
+      validateOwn,
+    });
+
+    /* If value did change, return undefined when inactive,
+     * invalid meta result if invalid
+     * or validate next value. */
+    return then(
+      ownRes,
+
+      (nextRes) => ({
+        ...baseReturn,
+        deps: ownDeps,
+        res: nextRes,
+        value: nextValue,
+      })
+    );
   }
 
   /* If collection, reduce children in new reduced values */
@@ -211,10 +161,7 @@ export function inspectionReducer(
    * children are not cached results of the current collection spec. */
   const prevChildRes = isResult(prevRes) ? undefined : prevRes;
 
-  const allKeys = [spec, required, selection, nextValue]
-    .filter(isColl)
-    .flatMap(keys)
-    .reduce((ks, k) => (ks.includes(k) || k === "..." ? ks : [...ks, k]), []);
+  const allKeys = getNonSpreadKeys(spec, required, selection, nextValue);
 
   return then(
     allKeys.reduce(
@@ -222,9 +169,7 @@ export function inspectionReducer(
         return then(accMaybePromise, (acc) => {
           const subVal = get(k, nextValue);
 
-          const subSelection = isColl(selection)
-            ? (get(k, selection) ?? getSpread(selection) ?? false)
-            : selection;
+          const subSelection = getSubSelection(k, selection);
 
           const subAcc =
             typeOf(prevValue) !== nextType
@@ -279,15 +224,17 @@ export function inspectionReducer(
     ({ differs, deps, res, value }) => {
       /* Collection predicates see the full input when selection is dynamic. */
       const inspectedValue = dynamicSelection ? nextValue : value;
-      const metaRes = checkMeta(inspectedValue);
+
       return then(
-        !isActive || !shouldValidate
-          ? undefined
-          : metaRes !== true
-            ? metaRes
-            : invalidated || differs
-              ? validateOwn(inspectedValue)
-              : getOwn(prevRes),
+        inspectOwnValue(inspectedValue, {
+          active: isActive,
+          messages,
+          required,
+          selection,
+          spec,
+          validateOwn: (x) =>
+            invalidated || differs ? validateOwn(x) : getOwn(prevRes),
+        }),
         (ownRes) => {
           const baseReturn = {
             active,
@@ -321,4 +268,30 @@ export function inspectionReducer(
       );
     }
   );
+
+  /* Create `getFrom` pred validation second argument */
+  function getFrom(relPathOrFn) {
+    if (isFunc(relPathOrFn)) {
+      /* If a dependency is a function, set ownDeps to true so that
+       * result will always be invalidated, since we don't know
+       * what potential side-effect the function might invoke. */
+      ownDeps = true;
+      return relPathOrFn();
+    }
+
+    /* Keep track of dependencies so that, on next inspection,
+     * if any of those values changes, it will invalidate this result. */
+    if (isArr(relPathOrFn)) {
+      /* Typed paths may contain keys that cannot be serialized safely.
+       * Until dependencies use a typed representation too, conservatively
+       * invalidate the node on every inspection. */
+      ownDeps = true;
+    } else {
+      ownDeps = [ownDeps || "", relPathOrFn]
+        .filter((x) => x)
+        .join(DEPS_SEPARATOR);
+    }
+
+    return getFromValue(relPathOrFn, path, rootValue);
+  }
 }

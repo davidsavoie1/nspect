@@ -1,5 +1,13 @@
-import { OPTIONAL } from "./constants.js";
-import { getMessage } from "./messages.js";
+import {
+  ALLOW_EMPTY,
+  ALLOW_NULL,
+  DEFINED,
+  NIL_VALUES,
+  OPTIONAL,
+  // SPREAD_KEY,
+  STRICT,
+} from "./constants.js";
+import { getRequiredMode } from "./configure.js";
 import { isOpt } from "./opt.js";
 import {
   assertSync,
@@ -7,30 +15,34 @@ import {
   getFromValue,
   isColl,
   isFunc,
-  keys,
   newColl,
   setInPlace,
 } from "./util.js";
-import { getSpread } from "./spreadHelpers.js";
-
-export const ALLOW_EMPTY = Symbol("ALLOW_EMPTY"); // "" accepted
-export const DEFINED = Symbol("DEFINED"); // null or "" accepted
-export const ALLOW_NULL = Symbol("ALLOW_NULL"); // null accepted
+import { getNonSpreadKeys, getSpread } from "./spreadHelpers.js";
+import { getSubSelection } from "./select.js";
 
 const EMPTY_STRING = "";
+const REQUIRED_CONSTANTS = [ALLOW_EMPTY, ALLOW_NULL, DEFINED, STRICT];
 
 /* Exposed in main API */
 export function satisfiesRequired({
   path = [],
   required: rootRequired,
+  requiredMode: reqModeArg,
+  selection,
   value: rootValue,
 }) {
-  let required = expandRequired(rootRequired, rootValue, path);
+  let required = expandRequired(rootRequired, {
+    path,
+    requiredMode: getRequiredMode(reqModeArg),
+    selection,
+    value: rootValue,
+  });
   let value = rootValue;
 
   for (const key of path) {
     /* Do not require descendants of an absent optional branch. */
-    if (isOpt(required) && value === undefined) return true;
+    if (isOpt(required) && NIL_VALUES.includes(value)) return true;
 
     required = get(key, required);
     value = get(key, value);
@@ -42,34 +54,58 @@ export function satisfiesRequired({
 /* Expand a complete required tree for one inspection. Dynamic rules are
  * resolved once at their concrete path and spreads are materialized from
  * the keys present in the inspected value. */
-export function expandRequired(requirable, rootValue, concretePath = []) {
-  return expandAt(requirable, rootValue, [], concretePath);
+export function expandRequired(
+  requirable,
+  { path: concretePath = [], requiredMode, selection = true, value: rootValue }
+) {
+  return expandAt(requirable, {
+    path: [],
+    remainingConcretePath: concretePath,
+    selection,
+    value: rootValue,
+  });
 
-  function expandAt(requirableAtPath, value, path, remainingConcretePath) {
-    const required = resolve(requirableAtPath, value, createGetFrom(path));
+  function expandAt(
+    requirableAtPath,
+    { path, remainingConcretePath, selection, value }
+  ) {
+    if (!selection) return undefined;
+
+    const required = resolveRequired(requirableAtPath, {
+      getFrom: createGetFrom(path),
+      requiredMode,
+      value,
+    });
 
     if (!isColl(required)) return required;
 
     const expanded = newColl(required);
     const spreadRequired = getSpread(required);
-    const concreteKeys =
-      remainingConcretePath.length > 0 ? [remainingConcretePath[0]] : [];
-    const allKeys = [...keys(required), ...keys(value), ...concreteKeys].reduce(
-      (acc, key) => (key === "..." || acc.includes(key) ? acc : [...acc, key]),
-      []
+
+    const concreteKeysMap = new Map(
+      remainingConcretePath.length > 0 ? [[remainingConcretePath[0], null]] : []
     );
 
+    const allKeys = getNonSpreadKeys(required, value, concreteKeysMap);
+
     for (const key of allKeys) {
+      const subSelection = getSubSelection(key, selection);
+
+      if (!subSelection) continue;
+
       const childRequired = get(key, required) ?? spreadRequired;
       const childValue = get(key, value);
       setInPlace(
         key,
-        expandAt(
-          childRequired,
-          childValue,
-          [...path, key],
-          key === remainingConcretePath[0] ? remainingConcretePath.slice(1) : []
-        ),
+        expandAt(childRequired, {
+          path: [...path, key],
+          remainingConcretePath:
+            key === remainingConcretePath[0]
+              ? remainingConcretePath.slice(1)
+              : [],
+          selection: subSelection,
+          value: childValue,
+        }),
         expanded
       );
     }
@@ -89,28 +125,31 @@ export function expandRequired(requirable, rootValue, concretePath = []) {
 }
 
 /* A dynamic rule may return another dynamic rule. */
-function resolve(requirable, value, getFrom) {
+function resolveRequired(requirable, { getFrom, requiredMode, value }) {
   if (isFunc(requirable)) {
     const expanded = assertSync(
       requirable(value, getFrom),
       "A presence rule must resolve synchronously"
     );
-    return resolve(expanded, value, getFrom);
+    return resolveRequired(expanded, { getFrom, requiredMode, value });
   }
-  return requirable;
+
+  if (isColl(requirable)) return requirable;
+
+  /* Preserve the original rule when the default behavior is already strict. */
+  if (requiredMode === STRICT) return requirable;
+
+  if (REQUIRED_CONSTANTS.includes(requirable)) return requirable;
+
+  return requirable ? requiredMode : requirable;
 }
 
 export function hasRequiredRule(required) {
   return !!required && !isOpt(required);
 }
 
-export function createRequiredPred(required, messages) {
-  return (value) =>
-    checkRequired({ required, value }) || getMessage("isRequired", messages);
-}
-
 /* Internal verification. `required` should already be expanded. */
-function checkRequired({ required, value }) {
+export function checkRequired({ required, value }) {
   if (!required) return true;
   if (isOpt(required)) return true;
 

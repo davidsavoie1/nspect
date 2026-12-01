@@ -5,10 +5,10 @@ import { checkPred, getPred, setPred } from "./pred.js";
 import { getSpread, setSpread } from "./spreadHelpers.js";
 import {
   get,
+  getAllKeys,
   isColl,
   isFunc,
   isPromise,
-  keys,
   newColl,
   NOOP,
   setInPlace,
@@ -79,9 +79,9 @@ function combineCollSpecs(coll1, coll2) {
 
   const combinedSpread = and(getSpread(coll1), getSpread(coll2));
 
-  const allKeys = new Set([...keys(coll1), ...keys(coll2)]);
+  const allKeys = getAllKeys(coll1, coll2);
 
-  const combinedCollSpec = Array.from(allKeys).reduce((acc, key) => {
+  const combinedCollSpec = allKeys.reduce((acc, key) => {
     const spec1 = get(key, coll1);
     const spec2 = get(key, coll2);
 

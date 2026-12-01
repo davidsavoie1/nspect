@@ -7,7 +7,6 @@ import {
   isColl,
   isFunc,
   isPromise,
-  keys,
   mapColl,
   setInPlace,
   swallowPromiseErrors,
@@ -16,27 +15,24 @@ import {
   typeOf,
 } from "./util.js";
 import { ERRORS, OWN } from "./constants.js";
+import { getRequiredMode } from "./configure.js";
 import { unflex } from "./flex.js";
 import { unwrapKeyReason } from "./key.js";
 import { getPred } from "./pred.js";
-import {
-  createRequiredPred,
-  expandRequired,
-  hasRequiredRule,
-} from "./required.js";
+import { expandRequired } from "./required.js";
 import {
   explain,
   flatMapErrors,
   isInspectionValid,
   isResult,
 } from "./results.js";
-import { hasDynamicSelection, resolveSelection, select } from "./select.js";
-import { getSpread } from "./spreadHelpers.js";
 import {
-  combineSyncPreds,
-  createCollTypePred,
-  validatePred,
-} from "./inspectionHelpers.js";
+  getSubSelection,
+  hasDynamicSelection,
+  resolveSelection,
+} from "./select.js";
+import { getNonSpreadKeys, getSpread } from "./spreadHelpers.js";
+import { inspectOwnValue, validatePred } from "./inspectionHelpers.js";
 
 /**
  * Inspect a value without retaining state between calls. A synchronous spec
@@ -45,17 +41,19 @@ import {
 export function inspect({
   messages = undefined,
   required = undefined,
+  requiredMode: reqModeArg = undefined,
   selection = undefined,
   spec,
   stopEarly = false, // Should validation stop as soon as an error is encountered,
   value,
 }) {
+  const requiredMode = getRequiredMode(reqModeArg);
   const dynamic = hasDynamicSelection(selection);
-  const expandedRequired = expandRequired(
-    /* If selection is not dynamic, preselect `required` */
-    dynamic ? required : select(selection, required),
-    value
-  );
+  const expandedRequired = expandRequired(required, {
+    requiredMode,
+    selection: dynamic ? true : selection,
+    value,
+  });
 
   const selectionPlan = dynamic
     ? resolveSelection({ required: expandedRequired, selection, spec, value })
@@ -103,29 +101,39 @@ export function inspectSpec({
   stopEarly = false, // Should validation stop as soon as an error is encountered,
   value = undefined,
 } = {}) {
-  /* PREPARATION */
   const selection = selectionPlan ? selectionPlan.selection : selectionArg;
-  if (dynamicSelection && !selection) return enhanceResult(undefined);
+  if (!selection) return enhanceResult(undefined);
 
   /* Dynamic plan nodes already resolved their flex spec during projection. */
   const spec = selectionPlan?.children
     ? selectionPlan.spec
     : unflex(specArg, value, getFrom);
 
-  const shouldValidate =
-    !!selection && (hasRequiredRule(required) || value !== undefined);
+  /* Prepare a predicate function to validate own predicate. */
+  const validateOwn = (x) =>
+    validatePred(x, {
+      getFrom,
+      key,
+      messages,
+      path,
+      pred: getPred(spec),
+      rootValue,
+    });
 
-  const firstColl = [spec, required, selection].find(isColl);
-  const collType = firstColl && typeOf(firstColl);
+  const ownResult = inspectOwnValue(value, {
+    active: true,
+    messages,
+    required,
+    selection,
+    spec,
+    validateOwn,
+  });
 
-  /* Create a predicate function that will check synchronously all "meta" data,
-   * such as presence, requirement or collection type. */
-  const checkMeta = combineSyncPreds(
-    createRequiredPred(required, messages),
-    createCollTypePred(collType)
-  );
+  if (stopEarly && isColl(value) && isPromise(ownResult)) {
+    return inspectChildren(ownResult);
+  }
 
-  const ownPred = getPred(spec);
+  return then(ownResult, inspectChildren);
 
   function enhanceResult(result) {
     if (!explained) return result;
@@ -138,25 +146,6 @@ export function inspectSpec({
 
     return getFromValue(relPathOrFn, path, rootValue);
   }
-
-  /* Prepare a predicate function to validate own predicate. */
-  const validateOwn = (x) =>
-    validatePred(x, { getFrom, key, messages, path, pred: ownPred, rootValue });
-
-  /* EXECUTION */
-
-  const metaRes = checkMeta(value);
-  const ownResult = !shouldValidate
-    ? undefined
-    : metaRes !== true
-      ? metaRes
-      : validateOwn(value);
-
-  if (stopEarly && isColl(value) && isPromise(ownResult)) {
-    return inspectChildren(ownResult);
-  }
-
-  return then(ownResult, inspectChildren);
 
   function inspectChildren(ownRes) {
     /* A structured result returned by a combinator already represents
@@ -194,13 +183,7 @@ export function inspectSpec({
     const swallowEntriesErrors = () => entries.forEach(swallowPromiseErrors);
 
     try {
-      const allKeys = [spec, required, selection, value]
-        .filter(isColl)
-        .flatMap(keys)
-        .reduce(
-          (ks, k) => (ks.includes(k) || k === "..." ? ks : [...ks, k]),
-          []
-        );
+      const allKeys = getNonSpreadKeys(spec, required, selection, value);
 
       if (!stopEarly) return thenAll(allKeys.map(keyToEntry), finishEntries);
 
@@ -234,9 +217,7 @@ export function inspectSpec({
     function inspectKey(k) {
       const subVal = get(k, value);
 
-      const subSelection = isColl(selection)
-        ? (get(k, selection) ?? getSpread(selection) ?? false)
-        : selection;
+      const subSelection = getSubSelection(k, selection);
 
       return inspectSpec({
         key: k,

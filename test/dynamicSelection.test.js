@@ -6,10 +6,52 @@ import {
   flex,
   inspect,
   inspector,
+  opt,
+  satisfiesRequired,
   select,
   spread,
 } from "nspect";
 import { createSelection, select as legacySelect } from "nspect/specma";
+
+it.each([
+  ["inspect", (options, value) => inspect({ ...options, value })],
+  ["inspector", (options, value) => inspector(options).inspect(value)],
+])("%s uses the selected field's rules to validate its type", (_, run) => {
+  const selection = { address: { city: true } };
+  const required = { address: opt({ city: true }) };
+  const acceptsString = vi.fn((value) => typeof value === "string");
+
+  expect(run({ selection }, { address: null }).valid).toBe(true);
+  expect(
+    run(
+      { selection, spec: { address: acceptsString } },
+      { address: "Montreal" }
+    ).valid
+  ).toBe(true);
+  expect(acceptsString).toHaveBeenCalledOnce();
+  for (const mask of [undefined, autoSelect, selection]) {
+    expect(run({ selection: mask, required }, { address: null }).valid).toBe(
+      true
+    );
+  }
+  expect(run({ selection, required }, { address: {} }).message).toBe(
+    "address.city is required"
+  );
+  expect(
+    run({ selection, required, spec: { address: {} } }, { address: null })
+      .message
+  ).toBe("address must be of type object");
+});
+
+it("applies a static mask to a standalone presence check", () => {
+  const options = {
+    value: { name: "", other: "" },
+    required: spread(true, {}),
+    selection: { name: true },
+  };
+  expect(satisfiesRequired({ ...options, path: ["name"] })).toBe(false);
+  expect(satisfiesRequired({ ...options, path: ["other"] })).toBe(true);
+});
 
 it("resolves nested selectors with the original context and skips excluded validation", () => {
   const reject = vi.fn(() => "excluded");

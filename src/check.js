@@ -4,11 +4,19 @@ import { then } from "./util.js";
 
 /* Inspect value and return true if valid, first error if invalid.
  * Stop early, since only the first error is returned. */
-export function check({ messages, required, selection, spec, value }) {
+export function check({
+  messages,
+  required,
+  requiredMode,
+  selection,
+  spec,
+  value,
+}) {
   return then(
     inspect({
       messages,
       required,
+      requiredMode,
       selection,
       spec,
       stopEarly: true,

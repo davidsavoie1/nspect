@@ -8,30 +8,47 @@ NSpect separates three concerns: `spec` validates values, `required` determines 
 
 ## Presence rules
 
-A normal truthy presence rule rejects `undefined`, `null`, and the empty string. It accepts other falsy values such as `false` and `0`.
+A truthy scalar rule such as `true`, `1`, or `"yes"` uses the effective `requiredMode`, which defaults to `STRICT`. An explicit presence symbol uses its own mode. All four modes accept field values such as `false` and `0`.
 
 | Rule          | `undefined` | `null` | `""`   |
 | ------------- | ----------- | ------ | ------ |
-| `true`        | reject      | reject | reject |
+| `STRICT`      | reject      | reject | reject |
 | `ALLOW_NULL`  | reject      | accept | reject |
 | `ALLOW_EMPTY` | reject      | reject | accept |
 | `DEFINED`     | reject      | accept | accept |
 
 ```js
-import { ALLOW_EMPTY, ALLOW_NULL, DEFINED } from "nspect";
+import { ALLOW_EMPTY, ALLOW_NULL, DEFINED, STRICT } from "nspect";
 
 const required = {
+  email: STRICT,
   nickname: ALLOW_EMPTY,
   middleName: ALLOW_NULL,
   notes: DEFINED,
 };
 ```
 
-False, nullish, and optional rules do not require a value.
+Falsy scalar rules such as `false`, `0`, `""`, `null`, and `undefined` leave the field optional.
+
+## Default presence mode
+
+Use `configure({ requiredMode })` to change the global default for truthy scalar rules. An explicit presence symbol on a field takes precedence over the call's `requiredMode`, which takes precedence over the global default.
+
+```js
+import { ALLOW_EMPTY, STRICT, configure, inspectSync } from "nspect";
+
+configure({ requiredMode: ALLOW_EMPTY });
+
+inspectSync({ required: 1, value: "" }).valid; // true
+inspectSync({ required: true, requiredMode: STRICT, value: "" }).valid; // false
+inspectSync({ required: STRICT, value: "" }).valid; // false
+```
+
+Direct inspections use the global default in effect at the time of the call. An `inspector()` resolves its mode when created and keeps it for its lifetime, including during change detection and submission. Later calls to `configure()` apply to new inspectors.
 
 ## Optional branches with `opt()`
 
-`opt(collection)` marks a structured presence rule as optional. If the branch is absent, its descendants are not required. If the branch exists, its child rules apply normally.
+`opt(collection)` marks a structured presence rule as optional. A branch that is `null` or `undefined` satisfies this presence rule. A present collection must satisfy its child rules. A separate `spec` can still reject `null`.
 
 ```js
 import { opt } from "nspect";
@@ -55,11 +72,11 @@ const required = {
 
 Dynamic rules may return another dynamic rule and are expanded once per inspection. They must remain synchronous. Use `spread()` to apply the same presence rule to all entries.
 
-`satisfiesRequired({ required, value, path })` checks presence directly, including structured, dynamic, spread, and optional rules.
+`satisfiesRequired({ required, value, path, requiredMode })` checks presence directly, including structured, dynamic, spread, and optional rules. A dynamic rule that returns a truthy scalar uses the effective mode unless it returns an explicit presence symbol.
 
 ## Selection masks
 
-A selection limits both validation and projection. Rules outside it are ignored.
+A selection chooses which fields to inspect or project. Use a `spec` to require a particular collection type.
 
 ```js
 import { select } from "nspect";
@@ -115,7 +132,7 @@ A selection function runs synchronously at the node where it is placed. It
 receives `{ spec, required, value, getFrom, key, path, rootValue }` and returns a
 selection rule. The spec is resolved for that node, and the presence rules are
 already expanded. `getFrom()` can read the original input, including excluded
-fields. Pass `{ spec, required }` as the third argument to standalone `select()`
+fields. Pass `{ spec, required, requiredMode }` as the third argument to standalone `select()`
 when the selection depends on those rules.
 
 ## Selection during validation and submission
@@ -128,5 +145,5 @@ When passed to `inspect()`, selection prevents both spec and presence validation
 
 ```js
 inspect({ spec: nilable(stringSpec), value: null }).valid; // true
-inspect({ required: true, spec: nilable(stringSpec), value: null }).valid; // false
+inspect({ required: STRICT, spec: nilable(stringSpec), value: null }).valid; // false
 ```

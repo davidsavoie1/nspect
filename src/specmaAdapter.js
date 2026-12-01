@@ -1,3 +1,4 @@
+import { SPREAD_KEY } from "./constants.js";
 import { inspect } from "./inspect.js";
 import { unwrapKeyReason } from "./key.js";
 import { getMessage } from "./messages.js";
@@ -87,7 +88,9 @@ export function select(selection, value) {
   /* Specma treats scalar and empty selections as pass-through. Nspect can
    * exclude a branch with false or project an empty collection with {}. */
   if (!isColl(selection) || !isColl(value)) return value;
-  const explicit = new Map(entries(selection).filter(([key]) => key !== "..."));
+  const explicit = new Map(
+    entries(selection).filter(([key]) => key !== SPREAD_KEY)
+  );
   const spread = getSpread(selection);
   if (!explicit.size && !spread) return value;
 
@@ -140,7 +143,7 @@ function findMissingPath(required, value, path = []) {
   /* Specma considers only null and undefined missing. Check sibling fields
    * before descending so a missing parent-level field takes precedence. */
   const rules = entries(required).filter(
-    ([key, rule]) => key !== "..." && rule
+    ([key, rule]) => key !== SPREAD_KEY && rule
   );
   const spread = getSpread(required);
   if (spread) {

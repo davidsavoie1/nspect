@@ -4,6 +4,7 @@ export const defaultMessages = {
   failed: "failed validation",
   isInvalid: "is invalid",
   isRequired: "is required",
+  ofType: "must be of type",
 };
 
 export function getMessage(key, messages = {}) {

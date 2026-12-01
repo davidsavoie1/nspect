@@ -1,41 +1,47 @@
-import { getSpread } from "./spreadHelpers.js";
+import { getNonSpreadKeys, getSpread } from "./spreadHelpers.js";
 import { unflex } from "./flex.js";
 import { expandRequired } from "./required.js";
+import { getRequiredMode } from "./configure.js";
 import {
   assertSync,
   entries,
   fromEntries,
   get,
   getFromValue,
+  has,
   isColl,
   isFunc,
   keys,
   newColl,
-  typeOf,
 } from "./util.js";
+import { SPREAD_KEY } from "./constants.js";
+import { getFirstCollType } from "./inspectionHelpers.js";
 
 /* Use as `selection: autoSelect` to derive a selection from the resolved
  * `required` and `spec` rules. */
 export function autoSelect({ spec, required, value }) {
-  if (isColl(required) && typeOf(spec) !== typeOf(required)) spec = undefined;
-  const shape = [spec, required].find(isColl);
-  if (!shape) return true;
+  const collType = getFirstCollType({ required, spec, value });
+  if (!collType) return true;
 
   const fallback = getSpread(spec);
   const specRules = new Map(entries(spec));
   const requiredRules = new Map(entries(required));
-  const candidates = new Set([...specRules.keys(), ...requiredRules.keys()]);
-  if (fallback) for (const key of keys(value)) candidates.add(key);
-  candidates.delete("...");
+  const candidateKeys = getNonSpreadKeys(
+    specRules,
+    requiredRules,
+    fallback && value
+  );
 
   const rules = [];
-  for (const key of candidates) {
+
+  for (const key of candidateKeys) {
     const presence = requiredRules.get(key);
     const rule =
       presence === undefined ? (specRules.get(key) ?? fallback) : presence;
     if (rule !== undefined) rules.push([key, rule ? deriveChild : false]);
   }
-  return rules.length || fallback ? fromEntries(rules, shape) : true;
+
+  return rules.length || fallback ? fromEntries(rules, collType) : true;
 }
 
 function deriveChild(context) {
@@ -54,7 +60,7 @@ export function hasDynamicSelection(selection) {
   if (hasDynamicSelection(getSpread(selection))) return true;
 
   return entries(selection).some(
-    ([key, rule]) => key !== "..." && hasDynamicSelection(rule)
+    ([key, rule]) => key !== SPREAD_KEY && hasDynamicSelection(rule)
   );
 }
 
@@ -120,17 +126,13 @@ export function resolveSelection({ required, selection, spec, value }) {
       };
     }
 
-    const explicit = new Map(entries(rule));
-    const fallback = getSpread(rule);
     const specFallback = getSpread(resolvedSpec);
-    const allKeys = new Set([
-      ...keys(resolvedSpec),
-      ...keys(nodeRequired),
-      ...explicit.keys(),
-      ...keys(nodeValue),
-    ]);
-
-    allKeys.delete("...");
+    const allKeys = getNonSpreadKeys(
+      resolvedSpec,
+      nodeRequired,
+      rule,
+      nodeValue
+    );
 
     for (const key of allKeys) {
       const child = visit({
@@ -138,7 +140,7 @@ export function resolveSelection({ required, selection, spec, value }) {
         nodeSpec: get(key, resolvedSpec) ?? specFallback,
         nodeValue: get(key, nodeValue),
         path: [...path, key],
-        rule: explicit.get(key) ?? fallback ?? false,
+        rule: getSubSelection(key, rule),
       });
       plan.children.set(key, child);
     }
@@ -161,11 +163,16 @@ export function resolveSelection({ required, selection, spec, value }) {
 export function select(
   selection,
   value,
-  { spec = undefined, required = undefined } = {}
+  {
+    spec = undefined,
+    required = undefined,
+    requiredMode: reqModeArg = undefined,
+  } = {}
 ) {
   if (hasDynamicSelection(selection)) {
+    const requiredMode = getRequiredMode(reqModeArg);
     return resolveSelection({
-      required: expandRequired(required, value),
+      required: expandRequired(required, { requiredMode, value }),
       selection,
       spec,
       value,
@@ -179,25 +186,26 @@ function selectStatic(selection, value) {
   if (!selection) return undefined;
   if (!(isColl(selection) && isColl(value))) return value;
 
-  const explicitSelectionMap = new Map(
-    entries(selection).filter(([k]) => k !== "...")
-  );
-  const spreadSelection = getSpread(selection);
-
-  if (!spreadSelection && explicitSelectionMap.size <= 0) return newColl(value);
+  if (!keys(selection).length && !getSpread(selection)) return newColl(value);
 
   return fromEntries(
-    entries(value)
-      .filter(([key]) =>
-        explicitSelectionMap.has(key)
-          ? explicitSelectionMap.get(key)
-          : !!spreadSelection
-      )
-      .map(([key, val]) => [
-        key,
-        selectStatic(explicitSelectionMap.get(key) || spreadSelection, val),
-      ])
-      .filter(([, val]) => val !== undefined),
+    entries(value).reduce((acc, [key, val]) => {
+      const subSelection = getSubSelection(key, selection);
+
+      if (!subSelection) return acc;
+
+      const subValue = selectStatic(subSelection, val);
+      if (subValue === undefined) return acc;
+
+      return [...acc, [key, subValue]];
+    }, []),
     value
   );
+}
+
+export function getSubSelection(key, selection) {
+  if (!selection) return false;
+  if (!isColl(selection)) return true;
+  if (has(key, selection)) return get(key, selection) ?? false;
+  return getSpread(selection) ?? false;
 }

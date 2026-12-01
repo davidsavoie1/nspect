@@ -6,17 +6,130 @@ const {
   ALLOW_EMPTY,
   ALLOW_NULL,
   DEFINED,
+  STRICT,
   and,
   check,
+  configure,
   conform,
+  getConfiguration,
   inspect,
   inspectSync,
   isValid,
   nilable,
   opt,
   satisfiesRequired,
+  select,
   spread,
 } = nspect;
+
+describe("requiredMode", () => {
+  it.each([true, 1, -2, "yes", 1n, Symbol("required")])(
+    "applies the mode to the truthy rule %s",
+    (required) => {
+      expect(
+        inspectSync({ required, requiredMode: STRICT, value: "" }).valid
+      ).toBe(false);
+      expect(
+        inspectSync({ required, requiredMode: ALLOW_EMPTY, value: "" }).valid
+      ).toBe(true);
+      expect(
+        satisfiesRequired({
+          required: () => required,
+          requiredMode: ALLOW_EMPTY,
+          value: "",
+        })
+      ).toBe(true);
+      expect(
+        satisfiesRequired({ required, requiredMode: ALLOW_EMPTY, value: null })
+      ).toBe(false);
+      expect(
+        satisfiesRequired({
+          required,
+          requiredMode: ALLOW_EMPTY,
+          value: undefined,
+        })
+      ).toBe(false);
+    }
+  );
+
+  it.each([false, 0, "", 0n, NaN, null, undefined])(
+    "keeps the falsy rule %s optional",
+    (required) => {
+      expect(
+        inspectSync({ required, requiredMode: ALLOW_EMPTY, value: undefined })
+          .valid
+      ).toBe(true);
+    }
+  );
+
+  it("uses the global default, local overrides, and explicit field rules in order", () => {
+    const previous = getConfiguration();
+    try {
+      configure({ requiredMode: ALLOW_EMPTY });
+
+      expect(inspectSync({ required: true, value: "" }).valid).toBe(true);
+      expect(
+        inspectSync({ required: true, requiredMode: STRICT, value: "" }).valid
+      ).toBe(false);
+      expect(inspectSync({ required: STRICT, value: "" }).valid).toBe(false);
+      expect(inspectSync({ required: ALLOW_NULL, value: "" }).valid).toBe(
+        false
+      );
+      expect(inspectSync({ required: ALLOW_NULL, value: null }).valid).toBe(
+        true
+      );
+      expect(inspectSync({ required: DEFINED, value: null }).valid).toBe(true);
+      expect(satisfiesRequired({ required: () => true, value: "" })).toBe(true);
+      expect(
+        select(({ required }) => required === ALLOW_NULL, null, {
+          required: true,
+          requiredMode: ALLOW_NULL,
+        })
+      ).toBeNull();
+      expect(getConfiguration()).toEqual({ requiredMode: ALLOW_EMPTY });
+    } finally {
+      configure(previous);
+    }
+  });
+
+  it("passes the per-call mode through check, conform, and isValid", () => {
+    const previous = getConfiguration();
+    try {
+      configure({ requiredMode: STRICT });
+      const options = { required: true, requiredMode: ALLOW_EMPTY, value: "" };
+
+      expect(check(options)).toBe(true);
+      expect(conform(options)).toBe("");
+      expect(isValid(options)).toBe(true);
+    } finally {
+      configure(previous);
+    }
+  });
+
+  it("captures the mode when an inspector is created", () => {
+    const previous = getConfiguration();
+    try {
+      configure({ requiredMode: ALLOW_EMPTY });
+      const inspector = nspect.inspector({
+        required: true,
+        selection: ({ required }) => required === ALLOW_EMPTY,
+        submit: (value) => value,
+      });
+
+      configure({ requiredMode: STRICT });
+
+      expect(inspector.inspect("").valid).toBe(true);
+      expect(inspector.changed("", "value")).toBe(true);
+      expect(inspector.submit("")).toBe("");
+      expect(nspect.inspector({ required: true }).inspect("").valid).toBe(
+        false
+      );
+      expect(inspectSync({ required: true, value: "" }).valid).toBe(false);
+    } finally {
+      configure(previous);
+    }
+  });
+});
 
 describe("inspectSync", () => {
   it("returns the same result as inspect for synchronous validation", () => {
@@ -441,14 +554,19 @@ describe("selection scope", () => {
     }
   );
 
-  it("preserves the shape of an existing unselected branch", () => {
+  it.each([
+    ["static", { included: true }],
+    ["dynamic", () => ({ included: true })],
+  ])("stops at an excluded branch with a %s selection", (_, selection) => {
+    const buildSpec = vi.fn(() => () => "unexpected validation");
     const result = inspect({
-      selection: { included: true },
+      selection,
+      spec: { excluded: { deep: nspect.flex(buildSpec) } },
       value: { included: 1, excluded: { deep: 2 } },
     });
 
-    expect(result.result).toHaveProperty("excluded.deep");
-    expect(result.result.excluded.deep).toBeUndefined();
+    expect(result.result).toHaveProperty("excluded", undefined);
+    expect(buildSpec).not.toHaveBeenCalled();
   });
 });
 

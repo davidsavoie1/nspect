@@ -2,6 +2,7 @@ import { equal } from "./equal.js";
 import { childActivation, isNodeActive, setActivation } from "./activation.js";
 import { inspectionReducer } from "./inspectionReducer.js";
 import { expandRequired } from "./required.js";
+import { getRequiredMode } from "./configure.js";
 import { explain } from "./results.js";
 import { hasDynamicSelection, resolveSelection, select } from "./select.js";
 import {
@@ -21,6 +22,7 @@ import {
 export function inspector({
   messages,
   required,
+  requiredMode: reqModeArg,
   selection,
   spec,
   //
@@ -30,6 +32,7 @@ export function inspector({
   onSubmitPrevented, // (cursor, inspector) Function to call when submit inspection failed
   submit, // (value, inspector) Function to call after a successful inspection
 }) {
+  const requiredMode = getRequiredMode(reqModeArg);
   const subscribers = new Map();
 
   let active = !latent;
@@ -39,9 +42,9 @@ export function inspector({
   const dynamicSelection = hasDynamicSelection(selection);
   const baseArgs = {
     messages,
-    required: dynamicSelection ? required : select(selection, required),
+    required,
     selection,
-    spec: dynamicSelection ? spec : select(selection, spec),
+    spec,
   };
   /* Submission reuses the projection belonging to its completed cursor. */
   const projections = new WeakMap();
@@ -52,7 +55,11 @@ export function inspector({
     /* Compare with the last committed value, even if another run is pending. */
     const prevValue = getPrevValue();
     const nextValue = getNextValue();
-    const expandedRequired = expandRequired(baseArgs.required, nextValue);
+    const expandedRequired = expandRequired(baseArgs.required, {
+      requiredMode,
+      selection: dynamicSelection ? true : selection,
+      value: nextValue,
+    });
 
     const newRevision = ++revision;
     let selectionPlan;
@@ -145,7 +152,11 @@ export function inspector({
     activatePath,
 
     changed(initialValue, value) {
-      const context = { spec, required };
+      const context = {
+        spec,
+        required,
+        requiredMode,
+      };
       return !equal(
         select(selection, initialValue, context),
         select(selection, value, context)

@@ -3,8 +3,11 @@
 ## [NEXT]
 
 - Add dynamic selection capabilities.
+- A selection mask alone no longer requires the value to have the same collection type.
+- Inspections stop at excluded branches and return `undefined` for their results.
 - Expose `autoSelect` function to resolve selection from `required` and `spec`.
 - Support local validation message overrides per call or inspector.
+- Add `STRICT` and configurable presence modes for truthy scalar rules, with a global default and local overrides.
 - Invalidate inspector validation when `required` changed.
 
 ---

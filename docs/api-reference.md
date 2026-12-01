@@ -10,11 +10,22 @@ This page is a compact index. The thematic guides explain behavior and trade-off
 
 ### `inspect(options)` / `nspect(options)`
 
-Inspect `options.value` with optional `spec`, `required`, `selection`, `messages`, and `stopEarly`. Returns an `Inspection` directly or as a promise when an asynchronous predicate is encountered.
+Inspect `options.value` with optional arguments:
+
+- `spec`
+- `required`
+- `requiredMode`
+- `selection`
+- `messages`
+- `stopEarly`.
+
+Returns an `Inspection` directly or as a promise when an asynchronous predicate is encountered.
 
 ### `inspectSync(options)`
 
 Inspect synchronously. Throws if validation produces a thenable.
+
+`check()`, `isValid()`, and `conform()` also honor a per-call `requiredMode`.
 
 ### `check(options)`
 
@@ -32,9 +43,33 @@ Return the original valid value. Throw or reject with an `Error` whose `details`
 
 ### `inspector(options)` / `nspector(options)`
 
-Create an incremental, subscribable inspector. Options include `spec`, `required`, `selection`, `messages`, `latent`, `selectOnSubmit`, `submit`, and `onSubmitPrevented`.
+Create an incremental, subscribable inspector. Options include:
 
-Its methods are `inspect`, `reinspect`, `reset`, `changed`, `activate`, `activatePath`, `submit`, `getSnapshot`, and `subscribe`. See [stateful inspectors](https://github.com/davidsavoie1/nspect/blob/main/docs/stateful-inspectors.md).
+- `spec`
+- `required`
+- `requiredMode`
+- `selection`
+- `messages`
+- `latent`
+- `selectOnSubmit`
+- `submit`
+- `onSubmitPrevented`.
+
+The inspector resolves its presence mode at creation.
+
+Its methods are:
+
+- `inspect`
+- `reinspect`
+- `reset`
+- `changed`
+- `activate`
+- `activatePath`
+- `submit`
+- `getSnapshot`
+- `subscribe`.
+
+See [stateful inspectors](https://github.com/davidsavoie1/nspect/blob/main/docs/stateful-inspectors.md).
 
 ## Spec composition
 
@@ -82,13 +117,27 @@ Mutate and return a structured rule marked optional. Defaults to a new object.
 
 Return whether the rule is optional. Falsy rules are optional.
 
-### `ALLOW_EMPTY`, `ALLOW_NULL`, `DEFINED`
+### `STRICT`, `ALLOW_EMPTY`, `ALLOW_NULL`, `DEFINED`
 
-Presence symbols that respectively allow the empty string, allow `null`, or allow both while still rejecting `undefined`.
+Presence symbols for use as explicit `required` rules or as a `requiredMode`.
+
+- Each rejects `undefined`.
+- `STRICT` also rejects `null` and `""`.
+- `ALLOW_EMPTY` allows `""`
+- `ALLOW_NULL` allows `null`
+- `DEFINED` allows `null` and `""`.
+
+### `configure(overrides?)`
+
+Update global defaults. The supported option is `requiredMode`, initially `STRICT`. An omitted or `undefined` option keeps the current default. See [default presence mode](presence-and-selection.md#default-presence-mode) for precedence and inspector lifetime.
+
+### `getConfiguration(overrides?)`
+
+Return a snapshot of the effective configuration. Optional overrides apply only to the returned object.
 
 ### `satisfiesRequired(options)`
 
-Check a presence rule directly. Options are `required`, `value`, and an optional typed `path`.
+Check a presence rule directly. Pass `required` and `value`, plus an optional `path`, `requiredMode`, or static `selection` mask.
 
 ### `autoSelect(context)`
 
@@ -96,11 +145,11 @@ Derive a selection from the resolved spec and presence rules in the node's
 context. Pass the function as `selection: autoSelect` or place it
 inside a selection tree. See [automatic selection](presence-and-selection.md#automatic-selection-with-autoselect).
 
-### `select(selection, value, { spec, required }?)`
+### `select(selection, value, { spec, required, requiredMode }?)`
 
 Project an object, array, or map through a selection tree. `undefined` and `true` select everything; other falsy roots select nothing.
 Supply the optional rules when using `autoSelect` or a custom selection
-function that depends on `spec` or `required`.
+function that depends on `spec` or `required`. Dynamic selections see presence rules expanded with the effective `requiredMode`.
 
 ## Reasons and messages
 
@@ -117,6 +166,7 @@ check({
 | Key          | When it supplies the reason                                                            |
 | ------------ | -------------------------------------------------------------------------------------- |
 | `isRequired` | A required value is missing.                                                           |
+| `ofType`     | Prefix for a collection type error, followed by the expected type.                     |
 | `isInvalid`  | An anonymous predicate returns a falsy result or a generic invalid fallback is needed. |
 | `failed`     | A predicate or flex resolver fails without a non-blank `reason` or `message`.          |
 

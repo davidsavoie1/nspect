@@ -77,7 +77,7 @@ describe("inspect root selection", () => {
   );
 
   it.each([null, false, 0, ""])(
-    "skips validation for a root selection of %j while preserving result shape",
+    "returns an undefined result for an excluded root (%j)",
     (selection) => {
       const result = inspect({
         selection,
@@ -86,7 +86,7 @@ describe("inspect root selection", () => {
       });
 
       expect(result.valid).toBe(true);
-      expect(result.result).toEqual({ field: undefined });
+      expect(result.result).toBeUndefined();
     }
   );
 });

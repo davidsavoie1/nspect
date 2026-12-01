@@ -5,6 +5,7 @@ import { then } from "./util.js";
 export function conform({
   messages,
   required,
+  requiredMode,
   selection,
   spec,
   stopEarly = false,
@@ -14,6 +15,7 @@ export function conform({
     inspect({
       messages,
       required,
+      requiredMode,
       selection,
       spec,
       stopEarly,

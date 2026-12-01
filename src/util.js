@@ -146,6 +146,11 @@ export const keys = polymorph({
   _: () => [],
 });
 
+export const has = polymorph({
+  map: (key, map) => map.has(key),
+  _: (key, coll) => keys(coll).includes(key),
+});
+
 export function mergePaths(...paths) {
   const path = paths
     .reduce((acc, path) => {
@@ -202,6 +207,10 @@ function parsePathKey(segment) {
 
 export function getOwn(value) {
   return value && value[OWN];
+}
+
+export function getAllKeys(...colls) {
+  return Array.from(new Set(colls.flatMap(keys)));
 }
 
 export function swallowPromiseErrors(maybePromise) {

@@ -70,14 +70,22 @@ export function autoSelect(context: SelectionContext): Selection;
 export const ALLOW_EMPTY: unique symbol;
 export const ALLOW_NULL: unique symbol;
 export const DEFINED: unique symbol;
+export const STRICT: unique symbol;
+
+export type RequiredMode =
+  typeof ALLOW_EMPTY | typeof ALLOW_NULL | typeof DEFINED | typeof STRICT;
+
+export interface Configuration {
+  requiredMode: RequiredMode;
+}
+
+export function configure(configuration?: Partial<Configuration>): void;
+export function getConfiguration(
+  overrides?: Partial<Configuration>
+): Configuration;
 
 type PresenceValue =
-  | boolean
-  | null
-  | undefined
-  | typeof ALLOW_EMPTY
-  | typeof ALLOW_NULL
-  | typeof DEFINED;
+  boolean | string | number | bigint | symbol | null | undefined;
 
 export type PresenceRule =
   | PresenceValue
@@ -95,6 +103,7 @@ export type ExpandedPresenceRule =
 export interface Rules<T = unknown> {
   spec?: Spec<T>;
   required?: PresenceRule;
+  requiredMode?: RequiredMode;
   selection?: Selection;
 }
 
@@ -137,6 +146,7 @@ export interface Inspection<T = unknown> {
   readonly required: ExpandedPresenceRule;
   reason: unknown;
   reasons: unknown[];
+  /** Raw validation result. An excluded branch has an undefined result. */
   result: unknown;
   value: T;
   /** Projection produced when the selection contains functions. */
@@ -170,6 +180,7 @@ export interface CursorInspection<T = unknown> extends Omit<
 }
 
 export interface Cursor<T = unknown, Root = T> extends CursorInspection<T> {
+  /** Navigate to a path, including missing or excluded fields. */
   (...path: unknown[]): Cursor<unknown, Root>;
   readonly inspection: CursorInspection<T>;
   activate(active?: boolean): MaybeAsync<Cursor<Root>>;
@@ -256,7 +267,10 @@ export type Projected<T> =
           ? { [K in keyof T]?: Projected<T[K]> }
           : T;
 
-export type SelectionRules<T = unknown> = Pick<Rules<T>, "spec" | "required">;
+export type SelectionRules<T = unknown> = Pick<
+  Rules<T>,
+  "spec" | "required" | "requiredMode"
+>;
 export function select<T>(
   selection: true | undefined,
   value: T,
@@ -275,6 +289,8 @@ export function select<T>(
 export function satisfiesRequired(options: {
   path?: Path;
   required?: PresenceRule;
+  requiredMode?: RequiredMode;
+  selection?: StaticSelection;
   value: unknown;
 }): boolean;
 export function and<T = unknown>(...specs: Spec<T>[]): Spec<T>;

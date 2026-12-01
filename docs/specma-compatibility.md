@@ -71,6 +71,10 @@ The adapter intentionally keeps several Specma conventions instead of exposing t
 
 Predicate execution and combinators use NSpect's engine. If a predicate throws or rejects, the validation fails. NSpect uses a non-blank string from `error.reason` first to preserve legacy messages, then tries `error.message` and the configurable `failed` message.
 
+## Migrating presence flags
+
+When migrating truthy and falsy presence flags to the main API, set `configure({ requiredMode: ALLOW_EMPTY })` to keep empty strings present while requiring a value other than `null` or `undefined` for truthy flags. Import both names from `nspect` and apply the configuration before creating inspectors. See [default presence mode](presence-and-selection.md#default-presence-mode).
+
 ## Shared helpers
 
 The adapter re-exports `and`, `or`, `key`, `spread`, `getSpread`, `getPred`, `opt`, `isOpt`, `getMessage`, and `setMessages`. It also exposes a `util` compatibility object for older integrations. Treat `util` as migration support rather than the preferred public model for new code.

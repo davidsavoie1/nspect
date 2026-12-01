@@ -1,7 +1,11 @@
 import { equal } from "./equal.js";
 import { getFromValue, isColl, isFunc, then, typeOf } from "./util.js";
-import { DEPS, DEPS_SEPARATOR } from "./constants.js";
+import { DEPS, DEPS_SEPARATOR, NIL_VALUES } from "./constants.js";
 import { checkPred } from "./pred.js";
+import { checkRequired, hasRequiredRule } from "./required.js";
+import { tagAsResult } from "./results.js";
+import { isOpt } from "./opt.js";
+import { getMessage } from "./messages.js";
 
 export function anyDepChanged({ deps, path, prevRootValue, rootValue }) {
   const relPaths = depsToRelPaths(deps);
@@ -34,17 +38,49 @@ export function combineSyncPreds(...preds) {
     );
 }
 
-export function createCollTypePred(collType) {
-  if (!collType) return () => true;
-  return function isCollType(x) {
-    return typeOf(x) === collType || `must be of type ${collType}`;
-  };
-}
-
 /* Validate a value against a predicate */
 export function validatePred(value, { getFrom, pred, ...options }) {
   if (!pred) return undefined;
   return then(checkPred(pred, value, getFrom, options), (res) =>
     res === true ? undefined : res
   );
+}
+
+export function inspectOwnValue(
+  value,
+  { active, messages, required, selection, spec, validateOwn }
+) {
+  const shouldValidate =
+    active && !!selection && (hasRequiredRule(required) || value !== undefined);
+
+  if (!shouldValidate) return undefined;
+
+  if (!checkRequired({ required, value })) {
+    return tagAsResult(getMessage("isRequired", messages));
+  }
+
+  const collType = getFirstCollType({ required, spec, value });
+
+  if (collType && typeOf(value) !== collType) {
+    return `${getMessage("ofType", messages)} ${collType}`;
+  }
+
+  return validateOwn(value);
+}
+
+export function getFirstCollType({
+  required = undefined,
+  spec = undefined,
+  value = undefined,
+}) {
+  const neglectOptColl = NIL_VALUES.includes(value) && isOpt(required);
+
+  const collsToConsider = [spec, required].filter((x) => {
+    if (!isColl(x)) return false;
+    if (neglectOptColl) return !isOpt(x);
+    return true;
+  });
+
+  const firstColl = collsToConsider.find(isColl);
+  return firstColl && typeOf(firstColl);
 }

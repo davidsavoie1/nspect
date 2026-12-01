@@ -20,6 +20,8 @@ const inspection = await inspect({
 
 By default, `inspect()` collects all errors so you can show them together. Set `stopEarly: true` if one error is enough. For example, an invalid postal code can be reported while an address check is still running. NSpect checks that the address has the expected type before running either check. `check()` and `isValid()` already use this behavior.
 
+Set `requiredMode` to override the global default for truthy scalar presence rules on a single call. See [default presence mode](presence-and-selection.md#default-presence-mode).
+
 ## Inspection fields
 
 | Field                        | Meaning                                                                           |
@@ -32,7 +34,7 @@ By default, `inspect()` collects all errors so you can show them together. Set `
 | `ownReason` / `ownMessage`   | Raw reason and formatted message for the first error directly on the node.        |
 | `reasons` / `messages`       | Raw reasons and formatted messages for all errors at or below the node.           |
 | `ownReasons` / `ownMessages` | Raw reasons and formatted messages for all errors directly on the node.           |
-| `result`                     | Raw result tree, shaped like the inspected value. Invalid leaves contain reasons. |
+| `result`                     | Raw result tree. Invalid leaves contain reasons. Excluded branches are `undefined`. |
 | `value`                      | The inspected value.                                                              |
 | `required` / `isRequired`    | Expanded presence rule and whether this node is required.                         |
 | `active`                     | Always `true` for a stateless inspection; meaningful on inspector cursors.        |

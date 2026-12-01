@@ -57,6 +57,8 @@ root("profile", "email");
 root(["profile", "email"]);
 ```
 
+A cursor can read the value at an excluded path. If the path is missing, its value is `undefined`. Validation errors come only from fields that were inspected.
+
 Pass numeric indices and non-string map keys as individual segments. Cursor paths split strings at dots, including strings passed inside arrays.
 
 ## Activation and latent validation
