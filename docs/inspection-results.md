@@ -36,7 +36,8 @@ Set `requiredMode` to override the global default for truthy scalar presence rul
 | `ownReasons` / `ownMessages` | Raw reasons and formatted messages for all errors directly on the node.           |
 | `result`                     | Raw result tree. Invalid leaves contain reasons. Excluded branches are `undefined`. |
 | `value`                      | The inspected value.                                                              |
-| `required` / `isRequired`    | Expanded presence rule and whether this node is required.                         |
+| `required`                   | Whether this node has a required presence rule.                                   |
+| `requiredRule`               | Expanded presence rule or subtree for this node.                                 |
 | `active`                     | Always `true` for a stateless inspection; meaningful on inspector cursors.        |
 
 ```js

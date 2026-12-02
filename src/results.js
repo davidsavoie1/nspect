@@ -107,8 +107,6 @@ export function explain(
   const invalid = errors.length > 0;
   const ownInvalid = ownErrors.length > 0;
 
-  const isRequired = hasRequiredRule(required);
-
   return {
     [EXPLAINED]: true,
     active: !!active,
@@ -125,10 +123,10 @@ export function explain(
     ownInvalid,
     ownValid: !ownInvalid,
     invalid,
-    isRequired,
     reason: reasons[0],
     reasons,
-    required,
+    required: hasRequiredRule(required),
+    requiredRule: required,
     result: unwrapKeyReason(inspectResult),
     valid: !invalid,
     value,

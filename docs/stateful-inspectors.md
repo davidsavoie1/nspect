@@ -12,7 +12,7 @@ Start with a working form that owns its draft state and update it through bindin
 
 Use `latent: true` to start with feedback hidden and activate fields or branches as the user interacts with them. The first submission attempt activates the whole form, including untouched fields. As the user corrects the draft, subsequent inspections update the feedback.
 
-Read each field's cursor to render its error nearby, mark it as required with `isRequired`, or style it as invalid when `valid === false`. An explicit comparison with `false` keeps pending validation (`valid === null`) from looking like an error.
+Read each field's cursor to render its error nearby, mark it as required with `required`, or style it as invalid when `valid === false`. An explicit comparison with `false` keeps pending validation (`valid === null`) from looking like an error.
 
 ## Create and observe an inspector
 
@@ -293,12 +293,13 @@ The form inspects the draft as it changes and calls `orderForm.submit()` to vali
 
     {#if draft.delivery.method === "shipping"}
       {const address_ = $derived($orderForm("delivery.address"))}
+      {const { required } = address_}
       <label>
         Delivery address
-        {#if address_.isRequired}<span aria-hidden="true">*</span>{/if}
+        {#if required}<span aria-hidden="true">*</span>{/if}
         <input
           bind:value={draft.delivery.address}
-          aria-required={address_.isRequired}
+          {required}
           aria-invalid={address_.valid === false}
           onblur={() => address_.activate()}
         />

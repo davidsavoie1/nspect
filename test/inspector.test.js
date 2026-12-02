@@ -274,12 +274,12 @@ describe("nspector", () => {
     expect(root().pending).toBe(true);
     expect(root()("field").inspection.valid).toBeNull();
     expect(root()("field").error).toEqual(previousError);
-    expect(root().required).toEqual({ field: false });
+    expect(root().requiredRule).toEqual({ field: false });
 
     await inspection;
     expect(root().valid).toBe(true);
     expect(root()("field").error).toBeUndefined();
-    expect(root()("field").required).toBe(true);
+    expect(root()("field").requiredRule).toBe(true);
   });
 
   it("publishes an invalid result after an async predicate rejects", async () => {
@@ -328,9 +328,9 @@ describe("nspector", () => {
     const cursor = inspector.inspect({});
 
     expect(cursor.valid).toBe(true);
-    expect(cursor("address").isRequired).toBe(false);
-    expect(cursor("address.city").isRequired).toBe(true);
-    expect(cursor("address.city.extra").isRequired).toBe(false);
+    expect(cursor("address").required).toBe(false);
+    expect(cursor("address.city").required).toBe(true);
+    expect(cursor("address.city.extra").required).toBe(false);
   });
 
   it("expands required functions once into a concrete tree per inspection", () => {
@@ -342,17 +342,19 @@ describe("nspector", () => {
       first: { enabled: true },
       second: {},
     });
-    expect(cursor("first.enabled").isRequired).toBe(true);
-    expect(cursor("second.enabled").isRequired).toBe(false);
-    expect(cursor("fixed").isRequired).toBe(false);
-    expect(cursor.required).toEqual({
+    expect(cursor("first.enabled").required).toBe(true);
+    expect(cursor("second.enabled").required).toBe(false);
+    expect(cursor("fixed").required).toBe(false);
+    expect(cursor.requiredRule).toEqual({
       first: { enabled: true },
       second: { enabled: false },
       fixed: false,
     });
-    expect(cursor("second").inspection.required).toEqual({ enabled: false });
-    expect(cursor("second.enabled").required).toBe(false);
-    expect(cursor("missing.enabled").required).toBeUndefined();
+    expect(cursor("second").inspection.requiredRule).toEqual({
+      enabled: false,
+    });
+    expect(cursor("second.enabled").requiredRule).toBe(false);
+    expect(cursor("missing.enabled").requiredRule).toBeUndefined();
     expect(resolveEnabled).toHaveBeenCalledTimes(2);
   });
 
@@ -360,8 +362,8 @@ describe("nspector", () => {
     const resolveRequired = vi.fn((value) => value > 0);
     const inspector = nspector({ required: resolveRequired });
 
-    expect(inspector.inspect(1).isRequired).toBe(true);
-    expect(inspector.inspect(0).isRequired).toBe(false);
+    expect(inspector.inspect(1).required).toBe(true);
+    expect(inspector.inspect(0).required).toBe(false);
     expect(resolveRequired).toHaveBeenCalledTimes(2);
   });
 

@@ -67,7 +67,11 @@ describe("requiredMode", () => {
     try {
       configure({ requiredMode: ALLOW_EMPTY });
 
-      expect(inspectSync({ required: true, value: "" }).valid).toBe(true);
+      expect(inspectSync({ required: true, value: "" })).toMatchObject({
+        required: true,
+        requiredRule: ALLOW_EMPTY,
+        valid: true,
+      });
       expect(
         inspectSync({ required: true, requiredMode: STRICT, value: "" }).valid
       ).toBe(false);

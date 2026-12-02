@@ -129,7 +129,7 @@ export interface Inspection<T = unknown> {
   active: boolean;
   valid: boolean;
   invalid: boolean;
-  isRequired: boolean;
+  required: boolean;
   error: InspectionError | undefined;
   errors: InspectionError[];
   message: unknown;
@@ -143,7 +143,7 @@ export interface Inspection<T = unknown> {
   ownValid: boolean;
   ownInvalid: boolean;
   /** Presence rule or subtree after resolving functions and expanding spreads. */
-  readonly required: ExpandedPresenceRule;
+  readonly requiredRule: ExpandedPresenceRule;
   reason: unknown;
   reasons: unknown[];
   /** Raw validation result. An excluded branch has an undefined result. */

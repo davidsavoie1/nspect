@@ -7,6 +7,10 @@
 - Add `inspector.handleSubmit` form method
 - Allow passing value to `inspector.submit` method
 
+### Breaking changes and migration
+
+- On inspection results and inspector cursors, read `.required` for the boolean previously exposed as `.isRequired`. Read `.requiredRule` for the expanded presence rule previously exposed as `.required`. Continue passing rules through the `required` option and configuring missing-value messages through the `isRequired` message key.
+
 ---
 
 ## [0.3.0] - 2026-11-30

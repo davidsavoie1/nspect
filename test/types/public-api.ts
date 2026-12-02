@@ -10,6 +10,7 @@ import {
   isValid,
   satisfiesRequired,
   type Cursor,
+  type ExpandedPresenceRule,
   type InspectOptions,
   type InspectorOptions,
   type Messages,
@@ -43,12 +44,17 @@ const inspectionOptions = {
   required: { email: 1 },
   requiredMode,
 } satisfies InspectOptions<typeof draft>;
-inspectSync(inspectionOptions).value.email.toUpperCase();
+const inspection = inspectSync(inspectionOptions);
+inspection.value.email.toUpperCase();
+const required: boolean = inspection.required;
+const requiredRule: ExpandedPresenceRule = inspection.requiredRule;
 check(inspectionOptions);
 conform(inspectionOptions);
 isValid(inspectionOptions);
 satisfiesRequired({ ...inspectionOptions, selection: { email: true } });
 const core: Cursor<typeof draft | undefined> = inspector(options).getSnapshot();
+const fieldRequired: boolean = core("email").required;
+const fieldRequiredRule: ExpandedPresenceRule = core("email").requiredRule;
 const react: typeof core = useReactForm(draft, options).cursor;
 const vue: typeof core = useVueForm(
   () => draft,
