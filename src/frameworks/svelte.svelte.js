@@ -1,51 +1,62 @@
 import { flushSync, untrack } from "svelte";
 import { fromStore, toStore } from "svelte/store";
-import { inspector } from "../inspector.js";
+import { inspector as createInspector } from "../inspector.js";
 
 export function useInspector(instance) {
   return instance;
 }
 
 export function useFormInspector(readDraft, readOptions) {
-  const current = $derived.by(() => {
+  const inspector = $derived.by(() => {
     const options = readOptions();
-    return untrack(() => inspector(options));
+    return untrack(() => createInspector(options));
   });
-  const cursor = $derived(fromStore(current));
+  const cursor = $derived(fromStore(inspector));
   const { subscribe } = toStore(() => cursor.current);
 
   $effect(() => {
-    const instance = current;
+    const instance = inspector;
     const value = $state.snapshot(readDraft());
     untrack(() => instance.inspect(value));
   });
 
+  function prepareSubmission(values) {
+    if (inspector.getSnapshot().submitting) return;
+    /* Run queued draft inspections before starting a potentially async submit. */
+    flushSync();
+    const value = values.length ? values[0] : readDraft();
+    return $state.snapshot(value);
+  }
+
   return {
     activate(active) {
-      return current.activate(active);
+      return inspector.activate(active);
     },
     activatePath(path, active) {
-      return current.activatePath(path, active);
+      return inspector.activatePath(path, active);
     },
     changed(initialValue, value) {
-      return current.changed(initialValue, value);
+      return inspector.changed(initialValue, value);
     },
     getSnapshot() {
-      return current.getSnapshot();
+      return inspector.getSnapshot();
     },
     inspect(value) {
-      return current.inspect($state.snapshot(value));
+      return inspector.inspect($state.snapshot(value));
     },
     reinspect() {
-      return current.reinspect();
+      return inspector.reinspect();
     },
     reset() {
-      return current.reset();
+      return inspector.reset();
     },
-    submit() {
-      /* Run queued draft inspections before starting a potentially async submit. */
-      flushSync();
-      return current.submit($state.snapshot(readDraft()));
+    submit(...values) {
+      const value = prepareSubmission(values);
+      return inspector.submit(value);
+    },
+    handleSubmit(event, ...values) {
+      const value = prepareSubmission(values);
+      return inspector.handleSubmit(event, value);
     },
     subscribe,
   };

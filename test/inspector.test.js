@@ -13,6 +13,133 @@ function observeRoot(inspector) {
 }
 
 describe("nspector", () => {
+  it("uses the last inspected value when a submission omits the value", () => {
+    const submit = vi.fn((value) => value);
+    const onSubmitPrevented = vi.fn();
+    const inspector = nspector({
+      spec: (value) => value !== "invalid",
+      submit,
+      onSubmitPrevented,
+    });
+    const event = { preventDefault: vi.fn() };
+
+    inspector.inspect("draft");
+    expect(inspector.submit()).toBe("draft");
+    expect(inspector.handleSubmit(event)).toBe("draft");
+
+    inspector.inspect("invalid");
+    expect(inspector.handleSubmit(event)).toBeUndefined();
+    expect(onSubmitPrevented.mock.calls[0][0].value).toBe("invalid");
+    expect(submit).toHaveBeenCalledTimes(2);
+    expect(event.preventDefault).toHaveBeenCalledTimes(2);
+  });
+
+  it("prevents native submission before delegating, including while locked", async () => {
+    const save = Promise.withResolvers();
+    const event = { preventDefault: vi.fn() };
+    const spec = vi.fn(() => {
+      expect(event.preventDefault).toHaveBeenCalledOnce();
+      return true;
+    });
+    const submit = vi.fn(() => save.promise);
+    const inspector = nspector({ spec, submit });
+    const { handleSubmit } = inspector;
+
+    const completion = handleSubmit(event, "first");
+    expect(handleSubmit(event, "duplicate")).toBeUndefined();
+    expect(event.preventDefault).toHaveBeenCalledTimes(2);
+    expect(spec).toHaveBeenCalledOnce();
+    expect(submit).toHaveBeenCalledExactlyOnceWith("first", inspector);
+    save.resolve("saved");
+    await expect(completion).resolves.toBe("saved");
+  });
+
+  it("blocks duplicate submissions during validation and saving", async () => {
+    const validation = Promise.withResolvers();
+    const saving = Promise.withResolvers();
+    const save = Promise.withResolvers();
+    const spec = vi.fn(() => validation.promise);
+    const submit = vi.fn(() => {
+      saving.resolve();
+      return save.promise;
+    });
+    const onSubmitPrevented = vi.fn();
+    const inspector = nspector({ spec, submit, onSubmitPrevented });
+    const snapshots = [];
+    inspector.subscribe((cursor) => snapshots.push(cursor));
+
+    const completion = inspector.submit("first");
+    expect(inspector.getSnapshot().inspection).toMatchObject({
+      submitting: true,
+      pending: true,
+    });
+    expect(inspector.submit("duplicate")).toBeUndefined();
+    expect(spec).toHaveBeenCalledOnce();
+
+    validation.resolve(true);
+    await saving.promise;
+    expect(inspector.getSnapshot().inspection).toMatchObject({
+      submitting: true,
+      valid: true,
+    });
+    expect(inspector.getSnapshot().pending).toBeUndefined();
+    expect(inspector.submit("duplicate")).toBeUndefined();
+    expect(onSubmitPrevented).not.toHaveBeenCalled();
+
+    save.resolve("saved");
+    await expect(completion).resolves.toBe("saved");
+    expect(inspector.getSnapshot().submitting).toBe(false);
+    expect(snapshots.at(1).submitting).toBe(true);
+    expect(submit).toHaveBeenCalledWith("first", inspector);
+  });
+
+  it("keeps newer validation pending when an expired submission ends", async () => {
+    const first = Promise.withResolvers();
+    const second = Promise.withResolvers();
+    const submit = vi.fn();
+    const onSubmitPrevented = vi.fn();
+    const inspector = nspector({
+      spec: (value) => (value === "first" ? first.promise : second.promise),
+      submit,
+      onSubmitPrevented,
+    });
+
+    const completion = inspector.submit("first");
+    const inspection = inspector.inspect("second");
+    first.resolve(true);
+    await completion;
+    expect(submit).not.toHaveBeenCalled();
+    expect(onSubmitPrevented.mock.calls[0][0].expired).toBe(true);
+    expect(inspector.getSnapshot().inspection).toMatchObject({
+      pending: true,
+      submitting: false,
+      valid: null,
+    });
+    second.resolve(true);
+    await inspection;
+  });
+
+  it("releases the submission lock after validation failure and handler errors", async () => {
+    const error = new Error("save failed");
+    const submit = vi
+      .fn(() => "saved")
+      .mockImplementationOnce(() => {
+        throw error;
+      })
+      .mockRejectedValueOnce(error);
+    const onSubmitPrevented = vi.fn();
+    const inspector = nspector({ spec: Boolean, submit, onSubmitPrevented });
+
+    expect(inspector.submit(false)).toBeUndefined();
+    expect(onSubmitPrevented).toHaveBeenCalledOnce();
+    expect(inspector.getSnapshot().submitting).toBe(false);
+    expect(() => inspector.submit(true)).toThrow(error);
+    expect(inspector.getSnapshot().submitting).toBe(false);
+    await expect(inspector.submit(true)).rejects.toThrow(error);
+    expect(inspector.getSnapshot().submitting).toBe(false);
+    expect(inspector.submit(true)).toBe("saved");
+  });
+
   it("keeps excluded values accessible through cursors and dependent predicates", () => {
     const buildSpec = vi.fn(() => () => "unexpected validation");
     const inspector = nspector({

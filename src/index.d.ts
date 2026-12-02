@@ -176,6 +176,8 @@ export interface CursorInspection<T = unknown> extends Omit<
 > {
   valid: boolean | null;
   pending?: true;
+  /** On the root cursor, whether a submission is validating or saving. */
+  submitting?: boolean;
   expired?: true;
 }
 
@@ -238,7 +240,13 @@ export interface Inspector<T = unknown, R = unknown> {
   getSnapshot(): Cursor<T | undefined>;
   /** Receives the current cursor immediately and returns an unsubscribe function. */
   subscribe(subscriber: (cursor: Cursor<T | undefined>) => void): () => void;
-  submit(value: T): MaybeAsync<Awaited<R> | undefined>;
+  /** Inspect and submit the given value, defaulting to the last value whose inspection completed. */
+  submit(value?: T): MaybeAsync<Awaited<R> | undefined>;
+  /** Prevent the form's default action and submit the given or last inspected value. */
+  handleSubmit(
+    event: { preventDefault(): void },
+    value?: T
+  ): MaybeAsync<Awaited<R> | undefined>;
 }
 
 export function inspector<T = unknown, R = unknown>(

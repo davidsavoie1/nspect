@@ -3,6 +3,9 @@
 ## [NEXT]
 
 - Update documentation
+- Add `inspector.submitting` state
+- Add `inspector.handleSubmit` form method
+- Allow passing value to `inspector.submit` method
 
 ---
 

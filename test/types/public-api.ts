@@ -65,5 +65,22 @@ const legacy = await validateAsync({ email: () => true }, draft, { messages });
 legacy.value.email?.toUpperCase();
 validatePred(spec, draft, undefined, { messages });
 
-// @ts-expect-error Framework form submission reads its own draft.
-svelte.submit(draft);
+const handleSubmit: (event: SubmitEvent) => unknown = svelte.handleSubmit;
+handleSubmit(new SubmitEvent("submit"));
+const coreHandled: string | undefined = await inspector(options).handleSubmit(
+  new SubmitEvent("submit"),
+  draft
+);
+const coreDefaultSubmit: string | undefined = await inspector(options).submit();
+const coreDefaultHandled: string | undefined = await inspector(
+  options
+).handleSubmit(new SubmitEvent("submit"));
+// @ts-expect-error The explicit value must match the inspector's value type.
+inspector(options).handleSubmit(new SubmitEvent("submit"), { email: 42 });
+const explicit: string | undefined = await svelte.submit(draft);
+const handled: string | undefined = await svelte.handleSubmit(
+  new SubmitEvent("submit"),
+  draft
+);
+// @ts-expect-error The submitted value must match the draft type.
+svelte.submit({ email: 42 });

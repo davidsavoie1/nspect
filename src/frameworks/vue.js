@@ -7,7 +7,7 @@ import {
   toRaw,
   watch,
 } from "vue";
-import { inspector } from "../inspector.js";
+import { inspector as createInspector } from "../inspector.js";
 
 export function useInspector(inspector) {
   const cursor = shallowRef(inspector.getSnapshot());
@@ -24,7 +24,7 @@ export function useInspector(inspector) {
 }
 
 export function useFormInspector(readDraft, readOptions) {
-  const current = computed(() => inspector(readOptions()));
+  const current = computed(() => createInspector(readOptions()));
   const snapshot = computed(() => copyDraft(readDraft()));
   const cursor = shallowRef(current.value.getSnapshot());
   let lastForm;
@@ -32,9 +32,9 @@ export function useFormInspector(readDraft, readOptions) {
 
   watch(
     current,
-    (form, _, onCleanup) =>
+    (inspector, _, onCleanup) =>
       onCleanup(
-        form.subscribe((value) => {
+        inspector.subscribe((value) => {
           cursor.value = value;
         })
       ),
@@ -43,14 +43,21 @@ export function useFormInspector(readDraft, readOptions) {
 
   watch(
     [current, snapshot],
-    ([form, draft]) => {
-      if (lastForm === form && lastDraft === draft) return;
-      lastForm = form;
+    ([inspector, draft]) => {
+      if (lastForm === inspector && lastDraft === draft) return;
+      lastForm = inspector;
       lastDraft = draft;
-      void form.inspect(draft);
+      void inspector.inspect(draft);
     },
     { immediate: true }
   );
+
+  function prepareSubmission(inspector, values) {
+    if (inspector.getSnapshot().submitting) return;
+    lastForm = inspector;
+    lastDraft = snapshot.value;
+    return values.length ? copyDraft(values[0]) : lastDraft;
+  }
 
   return {
     cursor: shallowReadonly(cursor),
@@ -78,10 +85,16 @@ export function useFormInspector(readDraft, readOptions) {
     subscribe(run) {
       return watch(cursor, run, { immediate: true, flush: "sync" });
     },
-    submit() {
-      lastForm = current.value;
-      lastDraft = snapshot.value;
-      return lastForm.submit(lastDraft);
+    submit(...values) {
+      const inspector = current.value;
+      return inspector.submit(prepareSubmission(inspector, values));
+    },
+    handleSubmit(event, ...values) {
+      const inspector = current.value;
+      return inspector.handleSubmit(
+        event,
+        prepareSubmission(inspector, values)
+      );
     },
   };
 }

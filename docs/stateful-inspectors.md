@@ -96,6 +96,14 @@ const saved = await form.submit(draft);
 
 By default, `submit` receives the value projected through `selection`. Set `selectOnSubmit: false` to receive the original value. If validation fails, `submit` is not called, `onSubmitPrevented` is notified, and the result is `undefined`. Calling `submit()` without configuring a handler throws.
 
+The root cursor exposes `submitting` during validation and while the submit handler is running. Additional calls to `submit()` during this time return `undefined` without validating or calling `onSubmitPrevented`. The flag clears when the attempt ends, including when the handler throws or rejects. Use `pending` to track asynchronous validation specifically.
+
+On the core inspector, `submit()` uses the last value whose inspection completed, even if that inspection found errors. With no completed inspection, the fallback value is `undefined`. Pass `submit(value)` to inspect and submit a specific value.
+
+`handleSubmit(event, value?)` calls `event.preventDefault()` and delegates to `submit`, using the same default value. It prevents the browser's default action even if a submission is already in progress.
+
+The React, Svelte, and Vue form adapters accept `submit()` for the current draft and `submit(value)` for an explicit value. An explicit value leaves the adapter's draft unchanged. Their `handleSubmit(event, value?)` can be attached directly to a form and reads the current draft when the value is omitted.
+
 ## Svelte example: an order form with multiple line items
 
 ### Before adding validation
@@ -386,6 +394,7 @@ Call `reinspect()` to inspect the current value without using the previous value
 | `changed(initialValue, value)` | Compare values after applying `selection`.                                             |
 | `activate(active?)`            | Activate or deactivate the root.                                                       |
 | `activatePath(path, active?)`  | Activate or deactivate a branch.                                                       |
-| `submit(value)`                | Validate and run the configured submit handler.                                        |
+| `submit(value?)`               | Validate the given or last inspected value, then run the configured submit handler.    |
+| `handleSubmit(event, value?)`  | Prevent the event's default action and delegate to `submit()`.                         |
 | `getSnapshot()`                | Read the currently published cursor.                                                   |
 | `subscribe(fn)`                | Observe published cursors.                                                             |

@@ -36,8 +36,10 @@ export function inspector({
   const subscribers = new Map();
 
   let active = !latent;
+  let submitting = false;
   let state = {};
-  let publishedCursor = createCursor(state);
+  let publishedValidity;
+  let publishedCursor = createCursor({ ...state, submitting });
 
   const dynamicSelection = hasDynamicSelection(selection);
   const baseArgs = {
@@ -67,7 +69,7 @@ export function inspector({
     function complete(reduced) {
       /* Callers can still read an older result, but it cannot update subscribers. */
       if (revision !== newRevision) {
-        return createCursor({ ...reduced, expired: true });
+        return createCursor({ ...reduced, expired: true, submitting });
       }
 
       state = reduced;
@@ -113,11 +115,12 @@ export function inspector({
 
   function publish({ valid = undefined } = {}, selectionPlan) {
     /* Create a new root cursor */
-    const rootCursor = createCursor(state, valid);
+    const rootCursor = createCursor({ ...state, valid, submitting });
     if (selectionPlan) projections.set(rootCursor, selectionPlan.value);
 
     /* Save current root cursor so it can be subscribed to */
     publishedCursor = rootCursor;
+    publishedValidity = valid;
 
     for (const sub of subscribers.values()) {
       sub(rootCursor);
@@ -144,7 +147,7 @@ export function inspector({
     );
   }
 
-  return {
+  const instance = {
     activate(newActive = true) {
       return activatePath([], newActive);
     },
@@ -206,48 +209,75 @@ export function inspector({
       return unsubscribe;
     },
 
-    submit(newValue) {
+    handleSubmit(event, newValue) {
+      event?.preventDefault?.();
+      return instance.submit(newValue);
+    },
+
+    submit(newValue = state.value) {
+      if (submitting) return;
+
       if (!isFunc(submit)) {
         throw new Error("Inspector didn't receive a 'submit' callback");
       }
 
       active = true;
+      submitting = true;
 
-      return then(
-        inspect(
-          () => state.value,
-          () => newValue
-        ),
-        (cursor) => {
-          if (cursor.valid && !cursor.expired) {
-            const valueToSubmit = selectOnSubmit
-              ? dynamicSelection
-                ? projections.get(cursor)
-                : select(selection, newValue)
-              : newValue;
+      function finish() {
+        submitting = false;
+        publish({ valid: publishedValidity });
+      }
 
-            return submit(valueToSubmit, this);
-          } else {
+      let result;
+      try {
+        publish({ valid: publishedValidity });
+        result = then(
+          inspect(
+            () => state.value,
+            () => newValue
+          ),
+          (cursor) => {
+            if (cursor.valid && !cursor.expired) {
+              const valueToSubmit = selectOnSubmit
+                ? dynamicSelection
+                  ? projections.get(cursor)
+                  : select(selection, newValue)
+                : newValue;
+
+              return submit(valueToSubmit, this);
+            }
             onSubmitPrevented?.(cursor, this);
           }
-        }
-      );
+        );
+        if (isPromise(result)) return Promise.resolve(result).finally(finish);
+      } catch (error) {
+        finish();
+        throw error;
+      }
+      finish();
+      return result;
     },
   };
 
-  function createCursor(state, valid, ...path) {
+  return instance;
+
+  function createCursor(data, ...path) {
     const normalizedPath = normalizePaths(path);
 
     function cursor(...subPath) {
-      return createCursor(state, valid, ...normalizedPath, ...subPath);
+      return createCursor(data, ...normalizedPath, ...subPath);
     }
 
-    const explainedResult = interpretPath(state, normalizedPath);
+    const { submitting, valid } = data;
+
+    const explainedResult = interpretPath(data, normalizedPath);
 
     if (valid !== undefined) explainedResult.valid = valid;
     if (valid === null) explainedResult.pending = true;
+    if (!normalizedPath.length) explainedResult.submitting = submitting;
 
-    if (state.expired) {
+    if (data.expired) {
       explainedResult.expired = true;
     }
 

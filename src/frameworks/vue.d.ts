@@ -13,10 +13,14 @@ export function useInspector<T, R>(
 
 export interface VueFormInspector<T = unknown, R = unknown> extends Omit<
   Inspector<T, R>,
-  "submit"
+  "submit" | "handleSubmit"
 > {
   cursor: Readonly<ShallowRef<Cursor<T | undefined>>>;
-  submit(): MaybeAsync<Awaited<R> | undefined>;
+  submit(value?: T): MaybeAsync<Awaited<R> | undefined>;
+  handleSubmit(
+    event: Parameters<Inspector<T, R>["handleSubmit"]>[0],
+    value?: T
+  ): MaybeAsync<Awaited<R> | undefined>;
 }
 
 export function useFormInspector<T, R = unknown>(

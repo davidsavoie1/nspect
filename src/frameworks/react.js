@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { inspector } from "../inspector.js";
+import { inspector as createInspector } from "../inspector.js";
 
 export function useInspector(
   inspector,
@@ -15,24 +15,35 @@ export function useInspector(
 }
 
 export function useFormInspector(draft, options) {
-  const form = useMemo(() => inspector(options), [options]);
-  const cursor = useInspector(form);
+  const inspector = useMemo(() => createInspector(options), [options]);
+  const cursor = useInspector(inspector);
   const lastRun = useRef(null);
 
   useEffect(() => {
-    if (lastRun.current?.form === form && lastRun.current.draft === draft) {
+    if (
+      lastRun.current?.inspector === inspector &&
+      lastRun.current.draft === draft
+    ) {
       return;
     }
-    lastRun.current = { form, draft };
-    void form.inspect(draft);
-  }, [form, draft]);
+    lastRun.current = { inspector, draft };
+    void inspector.inspect(draft);
+  }, [inspector, draft]);
+
+  function prepareSubmission(values) {
+    if (inspector.getSnapshot().submitting) return;
+    lastRun.current = { inspector, draft };
+    return values.length ? values[0] : draft;
+  }
 
   return {
-    ...form,
+    ...inspector,
     cursor,
-    submit() {
-      lastRun.current = { form, draft };
-      return form.submit(draft);
+    submit(...values) {
+      return inspector.submit(prepareSubmission(values));
+    },
+    handleSubmit(event, ...values) {
+      return inspector.handleSubmit(event, prepareSubmission(values));
     },
   };
 }
