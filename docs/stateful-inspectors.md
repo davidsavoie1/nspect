@@ -372,7 +372,7 @@ If your predicates return structured reasons, format or translate each entry bef
 
 ## Debounced inspections
 
-Set `debounce` to a delay in milliseconds, for example `inspector({ spec, debounce: 200 })`. The first `inspect(value)` after creation or `reset()` starts immediately. Subsequent calls validate the latest requested value after the calls stop for that delay. Each call returns the currently published cursor immediately. Subscribe to receive the updated cursor. A validation already running can still publish until the scheduled inspection starts.
+Set `debounce` to a delay in milliseconds, for example `inspector({ spec, debounce: 200 })`. The first `inspect(value)` starts immediately, as does the first call after a quiet period of that length. If more calls arrive within the delay, the inspector validates only their latest value once the calls stop for that delay. An isolated call runs a single inspection. Each call returns the currently published cursor immediately. Subscribe to receive the updated cursor. A validation already running can still publish until the scheduled inspection starts.
 
 `submit()` validates immediately, using the explicit value if provided, then the scheduled value if there is one, then the last completed value. It clears any scheduled inspection. Activation and `reinspect()` act immediately on the last completed value and leave the timer in place. `reset()` clears the timer and resets the last completed value's inspection immediately.
 

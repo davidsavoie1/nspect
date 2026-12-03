@@ -92,6 +92,21 @@ describe("nspector", () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
 
+    it("inspects isolated changes immediately without publishing again at the deadline", () => {
+      const spec = vi.fn(() => true);
+      const inspector = nspector({ spec, debounce: 100 });
+      const subscriber = vi.fn();
+      inspector.subscribe(subscriber);
+
+      expect(inspector.inspect(false).value).toBe(false);
+      vi.advanceTimersByTime(100);
+      expect(inspector.inspect(true).value).toBe(true);
+      vi.advanceTimersByTime(100);
+
+      expect(spec).toHaveBeenCalledTimes(2);
+      expect(subscriber).toHaveBeenCalledTimes(3);
+    });
+
     it("keeps the published snapshot until the latest value stabilizes", () => {
       const spec = vi.fn(() => true);
       const inspector = nspector({ spec, debounce: 100 });
@@ -141,11 +156,12 @@ describe("nspector", () => {
       spec.mockClear();
       inspector.inspect("scheduled");
       expect(inspector.submit()).toBe("scheduled");
+      inspector.inspect("new burst");
       inspector.inspect("superseded");
       expect(inspector.submit("explicit")).toBe("explicit");
 
       vi.runAllTimers();
-      expect(spec).toHaveBeenCalledTimes(2);
+      expect(spec).toHaveBeenCalledTimes(3);
       expect(inspector.getSnapshot().value).toBe("explicit");
     });
 
@@ -157,13 +173,10 @@ describe("nspector", () => {
       inspector.inspect("discarded");
       expect(inspector.reset().value).toBe("initial");
       expect(inspector.inspect("after reset").value).toBe("after reset");
-      vi.runAllTimers();
-      expect(inspector.getSnapshot().value).toBe("after reset");
-      expect(spec).toHaveBeenCalledTimes(3);
-
       expect(inspector.inspect("deferred").value).toBe("after reset");
-      vi.advanceTimersByTime(100);
+      vi.runAllTimers();
       expect(inspector.getSnapshot().value).toBe("deferred");
+      expect(spec).toHaveBeenCalledTimes(4);
     });
   });
 

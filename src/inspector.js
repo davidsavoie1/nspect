@@ -59,7 +59,6 @@ export function inspector({
   const projections = new WeakMap();
 
   let revision = 0;
-  let deferInspect = false;
   let scheduled;
 
   function clearScheduled() {
@@ -195,15 +194,12 @@ export function inspector({
     inspect(newValue = scheduled ? scheduled.value : state.value) {
       if (debounce === undefined) return inspectValue(newValue);
 
-      if (!deferInspect) {
-        deferInspect = true;
-        swallowPromiseErrors(inspectValue(newValue));
-        return publishedCursor;
-      }
-
+      const trailing = scheduled !== undefined;
       clearScheduled();
       const timer = setTimeout(() => {
         scheduled = undefined;
+        if (!trailing) return;
+
         /* Failures are published by inspect; the scheduled call has no awaiting caller. */
         try {
           swallowPromiseErrors(inspectValue(newValue));
@@ -212,6 +208,7 @@ export function inspector({
         }
       }, debounce);
       scheduled = { timer, value: newValue };
+      if (!trailing) swallowPromiseErrors(inspectValue(newValue));
       return publishedCursor;
     },
 
@@ -226,7 +223,6 @@ export function inspector({
       const currValue = state.value;
 
       clearScheduled();
-      deferInspect = false;
       active = !latent;
       state = {};
 
