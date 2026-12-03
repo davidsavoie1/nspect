@@ -2,7 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import nspect from "./nspect.js";
 
-const { ALLOW_EMPTY, ALLOW_NULL, DEFINED, flex, nspector, or, spread } = nspect;
+const {
+  ALLOW_EMPTY,
+  ALLOW_NULL,
+  DEFINED,
+  and,
+  flex,
+  key,
+  nspector,
+  or,
+  spread,
+} = nspect;
 
 function observeRoot(inspector) {
   let createCursor;
@@ -13,6 +23,37 @@ function observeRoot(inspector) {
 }
 
 describe("nspector", () => {
+  it("clears a collection predicate error after a property is removed", () => {
+    const predicate = vi.fn(
+      (conditions) =>
+        Object.keys(conditions).length <= 1 || "Too many conditions"
+    );
+    const form = nspector({
+      spec: {
+        conditionsByAttribute: spread(
+          and(
+            key((id) => id.length < 42),
+            predicate
+          ),
+          {}
+        ),
+      },
+    });
+    const inspect = (abc) =>
+      form.inspect({ conditionsByAttribute: { abc } })(
+        "conditionsByAttribute",
+        "abc"
+      ).messages;
+
+    expect(inspect({ a: 1 })).toEqual([]);
+    expect(inspect({ a: 1, b: 2 })).toEqual(["Too many conditions"]);
+    expect(inspect({ a: 1 })).toEqual([]);
+
+    predicate.mockClear();
+    expect(inspect({ a: 1 })).toEqual([]);
+    expect(predicate).not.toHaveBeenCalled();
+  });
+
   describe("debounced inspection", () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());

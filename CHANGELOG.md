@@ -2,6 +2,7 @@
 
 ## [NEXT]
 
+- Fix | Removing a key on a collection doesn't trigger inspection
 - Allow passing value to `inspector.submit` method
 - Add `inspector.submitting` state
 - Add `inspector.handleSubmit` form method

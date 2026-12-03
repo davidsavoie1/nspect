@@ -9,6 +9,7 @@ import {
   isArr,
   isColl,
   isFunc,
+  keys,
   setInPlace,
   then,
   typeOf,
@@ -221,9 +222,11 @@ export function inspectionReducer(
         value: fromEntries([], nextType),
       }
     ),
-    ({ differs, deps, res, value }) => {
+    ({ differs: childrenDiffer, deps, res, value }) => {
       /* Collection predicates see the full input when selection is dynamic. */
       const inspectedValue = dynamicSelection ? nextValue : value;
+      const differs =
+        childrenDiffer || collectionShapeChanged(prevValue, inspectedValue);
 
       return then(
         inspectOwnValue(inspectedValue, {
@@ -294,4 +297,15 @@ export function inspectionReducer(
 
     return getFromValue(relPathOrFn, path, rootValue);
   }
+}
+
+function collectionShapeChanged(prevValue, nextValue) {
+  if (typeOf(prevValue) !== typeOf(nextValue)) return true;
+
+  const prevKeys = keys(prevValue);
+  const nextKeys = keys(nextValue);
+  if (prevKeys.length !== nextKeys.length) return true;
+
+  const nextKeySet = new Set(nextKeys);
+  return prevKeys.some((key) => !nextKeySet.has(key));
 }
