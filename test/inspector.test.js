@@ -96,8 +96,11 @@ describe("nspector", () => {
       const spec = vi.fn(() => true);
       const inspector = nspector({ spec, debounce: 100 });
       const subscriber = vi.fn();
+      const initial = inspector.inspect("initial");
+      expect(initial.value).toBe("initial");
+      expect(initial).toBe(inspector.getSnapshot());
+      spec.mockClear();
       inspector.subscribe(subscriber);
-      const initial = inspector.getSnapshot();
 
       expect(inspector.inspect("first")).toBe(initial);
       vi.advanceTimersByTime(75);
@@ -117,9 +120,8 @@ describe("nspector", () => {
       const spec = vi.fn(() => true).mockReturnValueOnce(first.promise);
       const inspector = nspector({ spec, debounce: 100 });
 
-      inspector.inspect("first");
-      vi.advanceTimersByTime(100);
-      const pending = inspector.getSnapshot();
+      const pending = inspector.inspect("first");
+      expect(pending).toBe(inspector.getSnapshot());
       expect(pending.pending).toBe(true);
       expect(inspector.inspect("latest")).toBe(pending);
 
@@ -135,6 +137,8 @@ describe("nspector", () => {
       const submit = vi.fn((value) => value);
       const inspector = nspector({ spec, debounce: 100, submit });
 
+      inspector.inspect("initial");
+      spec.mockClear();
       inspector.inspect("scheduled");
       expect(inspector.submit()).toBe("scheduled");
       inspector.inspect("superseded");
@@ -143,6 +147,23 @@ describe("nspector", () => {
       vi.runAllTimers();
       expect(spec).toHaveBeenCalledTimes(2);
       expect(inspector.getSnapshot().value).toBe("explicit");
+    });
+
+    it("cancels the queued inspection and rearms the immediate call on reset", () => {
+      const spec = vi.fn(() => true);
+      const inspector = nspector({ spec, debounce: 100 });
+
+      inspector.inspect("initial");
+      inspector.inspect("discarded");
+      expect(inspector.reset().value).toBe("initial");
+      expect(inspector.inspect("after reset").value).toBe("after reset");
+      vi.runAllTimers();
+      expect(inspector.getSnapshot().value).toBe("after reset");
+      expect(spec).toHaveBeenCalledTimes(3);
+
+      expect(inspector.inspect("deferred").value).toBe("after reset");
+      vi.advanceTimersByTime(100);
+      expect(inspector.getSnapshot().value).toBe("deferred");
     });
   });
 

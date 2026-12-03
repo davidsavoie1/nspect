@@ -190,7 +190,7 @@ export interface Cursor<T = unknown, Root = T> extends CursorInspection<T> {
 }
 
 interface InspectorBaseOptions<T, R> extends Rules<T> {
-  /** Delay inspect() until this many milliseconds have elapsed since the last call. */
+  /** Delay repeated inspect() calls by this many milliseconds after the last call. */
   debounce?: number;
   /** Override default messages for this inspector. */
   messages?: Messages;
@@ -235,7 +235,7 @@ export interface Inspector<T = unknown, R = unknown> {
     active?: boolean
   ): MaybeAsync<Cursor<T | undefined>>;
   changed(initialValue: T, value: T): boolean;
-  /** With debounce configured, schedules inspection and returns the published cursor. */
+  /** With debounce configured, returns the published cursor. The first call after creation or reset starts immediately. */
   inspect(value?: T): MaybeAsync<Cursor<T | undefined>>;
   reinspect(): MaybeAsync<Cursor<T | undefined>>;
   reset(): MaybeAsync<Cursor<T | undefined>>;

@@ -59,6 +59,7 @@ export function inspector({
   const projections = new WeakMap();
 
   let revision = 0;
+  let deferInspect = false;
   let scheduled;
 
   function clearScheduled() {
@@ -194,6 +195,12 @@ export function inspector({
     inspect(newValue = scheduled ? scheduled.value : state.value) {
       if (debounce === undefined) return inspectValue(newValue);
 
+      if (!deferInspect) {
+        deferInspect = true;
+        swallowPromiseErrors(inspectValue(newValue));
+        return publishedCursor;
+      }
+
       clearScheduled();
       const timer = setTimeout(() => {
         scheduled = undefined;
@@ -219,6 +226,7 @@ export function inspector({
       const currValue = state.value;
 
       clearScheduled();
+      deferInspect = false;
       active = !latent;
       state = {};
 
