@@ -36,12 +36,17 @@ export function inspector({
 }) {
   const requiredMode = getRequiredMode(reqModeArg);
   const subscribers = new Map();
+  const initialRequired = expandRequired(required, {
+    requiredMode,
+    selection,
+    staticOnly: true,
+  });
 
   let active = !latent;
   let submitting = false;
   let state = {};
   let publishedValidity;
-  let publishedCursor = createCursor({ ...state, submitting });
+  let publishedCursor = createCursor({ required: initialRequired, submitting });
 
   const dynamicSelection = hasDynamicSelection(selection);
   const baseArgs = {
@@ -130,7 +135,12 @@ export function inspector({
 
   function publish({ valid = undefined } = {}, selectionPlan) {
     /* Create a new root cursor */
-    const rootCursor = createCursor({ ...state, valid, submitting });
+    const rootCursor = createCursor({
+      required: initialRequired,
+      ...state,
+      valid,
+      submitting,
+    });
     if (selectionPlan) projections.set(rootCursor, selectionPlan.value);
 
     /* Save current root cursor so it can be subscribed to */

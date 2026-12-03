@@ -63,6 +63,8 @@ Pass numeric indices and non-string map keys as individual segments. Cursor path
 
 ## Activation and latent validation
 
+The initial cursor exposes presence rules from static `required` and `selection` branches. Rules that depend on the value are resolved when the inspector receives a value to inspect. Before then, `.required` is `false` for those branches. This applies in both activation modes.
+
 With `latent: true`, validation starts inactive. Activate the whole tree or only the branches that should display feedback:
 
 ```js

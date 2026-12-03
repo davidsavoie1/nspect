@@ -23,6 +23,40 @@ function observeRoot(inspector) {
 }
 
 describe("nspector", () => {
+  it.each([false, true])(
+    "exposes static presence before inspection (latent: %s)",
+    (latent) => {
+      const dynamicRequired = vi.fn(() => true);
+      const dynamicSelection = vi.fn(() => true);
+      const predicate = vi.fn(() => true);
+      const inspector = nspector({
+        latent,
+        required: {
+          group: { field: true, dynamic: dynamicRequired, excluded: true },
+          deferred: true,
+        },
+        selection: {
+          group: { field: true, dynamic: true, excluded: false },
+          deferred: dynamicSelection,
+        },
+        spec: { group: { field: predicate } },
+      });
+
+      const initial = inspector.getSnapshot();
+      expect(initial("group", "field").required).toBe(true);
+      expect(initial("group", "dynamic").required).toBe(false);
+      expect(initial("group", "excluded").required).toBe(false);
+      expect(initial("deferred").required).toBe(false);
+      expect(dynamicRequired).not.toHaveBeenCalled();
+      expect(dynamicSelection).not.toHaveBeenCalled();
+      expect(predicate).not.toHaveBeenCalled();
+
+      const inspected = inspector.inspect({ group: { field: "value" } });
+      expect(inspected("group", "dynamic").required).toBe(true);
+      expect(inspected("deferred").required).toBe(true);
+    }
+  );
+
   it("clears a collection predicate error after a property is removed", () => {
     const predicate = vi.fn(
       (conditions) =>

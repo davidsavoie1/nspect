@@ -7,6 +7,7 @@
 - Add `inspector.submitting` state
 - Add `inspector.handleSubmit` form method
 - Add `inspector.debounce` option
+- Use static `required` and `selection` to create initial `inspector` state
 - Update documentation
 
 ### Breaking changes and migration

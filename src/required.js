@@ -56,7 +56,13 @@ export function satisfiesRequired({
  * the keys present in the inspected value. */
 export function expandRequired(
   requirable,
-  { path: concretePath = [], requiredMode, selection = true, value: rootValue }
+  {
+    path: concretePath = [],
+    requiredMode,
+    selection = true,
+    staticOnly = false,
+    value: rootValue = undefined,
+  }
 ) {
   return expandAt(requirable, {
     path: [],
@@ -70,6 +76,9 @@ export function expandRequired(
     { path, remainingConcretePath, selection, value }
   ) {
     if (!selection) return undefined;
+    if (staticOnly && (isFunc(selection) || isFunc(requirableAtPath))) {
+      return undefined;
+    }
 
     const required = resolveRequired(requirableAtPath, {
       getFrom: createGetFrom(path),
