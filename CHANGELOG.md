@@ -2,10 +2,11 @@
 
 ## [NEXT]
 
-- Update documentation
+- Allow passing value to `inspector.submit` method
 - Add `inspector.submitting` state
 - Add `inspector.handleSubmit` form method
-- Allow passing value to `inspector.submit` method
+- Add `inspector.debounce` option
+- Update documentation
 
 ### Breaking changes and migration
 

@@ -12,6 +12,7 @@ import {
   isFunc,
   isPromise,
   isString,
+  swallowPromiseErrors,
   then,
 } from "./util.js";
 
@@ -20,6 +21,7 @@ import {
  * immediately, then receive updates as inspections start and settle.
  */
 export function inspector({
+  debounce,
   messages,
   required,
   requiredMode: reqModeArg,
@@ -52,17 +54,18 @@ export function inspector({
   const projections = new WeakMap();
 
   let revision = 0;
+  let scheduled;
+
+  function clearScheduled() {
+    if (!scheduled) return;
+    clearTimeout(scheduled.timer);
+    scheduled = undefined;
+  }
 
   function inspect(getPrevValue, getNextValue) {
     /* Compare with the last committed value, even if another run is pending. */
     const prevValue = getPrevValue();
     const nextValue = getNextValue();
-    const expandedRequired = expandRequired(baseArgs.required, {
-      requiredMode,
-      selection: dynamicSelection ? true : selection,
-      value: nextValue,
-    });
-
     const newRevision = ++revision;
     let selectionPlan;
 
@@ -84,6 +87,11 @@ export function inspector({
 
     let result;
     try {
+      const expandedRequired = expandRequired(baseArgs.required, {
+        requiredMode,
+        selection: dynamicSelection ? true : selection,
+        value: nextValue,
+      });
       if (dynamicSelection) {
         selectionPlan = resolveSelection({
           required: expandedRequired,
@@ -111,6 +119,13 @@ export function inspector({
     /* Pending cursors expose the last committed snapshot with valid: null. */
     if (revision === newRevision) publish({ valid: null });
     return completion;
+  }
+
+  function inspectValue(value) {
+    return inspect(
+      () => state.value,
+      () => value
+    );
   }
 
   function publish({ valid = undefined } = {}, selectionPlan) {
@@ -166,11 +181,21 @@ export function inspector({
       );
     },
 
-    inspect(newValue = state.value) {
-      return inspect(
-        () => state.value,
-        () => newValue
-      );
+    inspect(newValue = scheduled ? scheduled.value : state.value) {
+      if (debounce === undefined) return inspectValue(newValue);
+
+      clearScheduled();
+      const timer = setTimeout(() => {
+        scheduled = undefined;
+        /* Failures are published by inspect; the scheduled call has no awaiting caller. */
+        try {
+          swallowPromiseErrors(inspectValue(newValue));
+        } catch {
+          return;
+        }
+      }, debounce);
+      scheduled = { timer, value: newValue };
+      return publishedCursor;
     },
 
     reinspect() {
@@ -183,6 +208,7 @@ export function inspector({
     reset() {
       const currValue = state.value;
 
+      clearScheduled();
       active = !latent;
       state = {};
 
@@ -214,13 +240,14 @@ export function inspector({
       return instance.submit(newValue);
     },
 
-    submit(newValue = state.value) {
+    submit(newValue = scheduled ? scheduled.value : state.value) {
       if (submitting) return;
 
       if (!isFunc(submit)) {
         throw new Error("Inspector didn't receive a 'submit' callback");
       }
 
+      clearScheduled();
       active = true;
       submitting = true;
 
@@ -232,24 +259,18 @@ export function inspector({
       let result;
       try {
         publish({ valid: publishedValidity });
-        result = then(
-          inspect(
-            () => state.value,
-            () => newValue
-          ),
-          (cursor) => {
-            if (cursor.valid && !cursor.expired) {
-              const valueToSubmit = selectOnSubmit
-                ? dynamicSelection
-                  ? projections.get(cursor)
-                  : select(selection, newValue)
-                : newValue;
+        result = then(inspectValue(newValue), (cursor) => {
+          if (cursor.valid && !cursor.expired) {
+            const valueToSubmit = selectOnSubmit
+              ? dynamicSelection
+                ? projections.get(cursor)
+                : select(selection, newValue)
+              : newValue;
 
-              return submit(valueToSubmit, this);
-            }
-            onSubmitPrevented?.(cursor, this);
+            return submit(valueToSubmit, this);
           }
-        );
+          onSubmitPrevented?.(cursor, this);
+        });
         if (isPromise(result)) return Promise.resolve(result).finally(finish);
       } catch (error) {
         finish();

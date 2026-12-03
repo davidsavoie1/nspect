@@ -368,6 +368,12 @@ For specs that return strings, render `reason` next to a labeled field and itera
 
 If your predicates return structured reasons, format or translate each entry before rendering it.
 
+## Debounced inspections
+
+Set `debounce` to a delay in milliseconds, for example `inspector({ spec, debounce: 200 })`. Calls to `inspect(value)` return the currently published cursor immediately. The inspector validates the latest requested value after the calls stop for that delay. Subscribe to receive the updated cursor. A validation already running can still publish until the scheduled inspection starts.
+
+`submit()` validates immediately, using the explicit value if provided, then the scheduled value if there is one, then the last completed value. It clears any scheduled inspection. Activation and `reinspect()` act immediately on the last completed value and leave the timer in place. `reset()` clears the timer and resets the last completed value's inspection immediately.
+
 ## Async state and competing inspections
 
 When an asynchronous inspection begins, subscribers receive a cursor with:
@@ -395,7 +401,7 @@ Call `reinspect()` to inspect the current value without using the previous value
 | `changed(initialValue, value)` | Compare values after applying `selection`.                                             |
 | `activate(active?)`            | Activate or deactivate the root.                                                       |
 | `activatePath(path, active?)`  | Activate or deactivate a branch.                                                       |
-| `submit(value?)`               | Validate the given or last inspected value, then run the configured submit handler.    |
+| `submit(value?)`               | Validate the given, scheduled, or last inspected value, then run the submit handler.    |
 | `handleSubmit(event, value?)`  | Prevent the event's default action and delegate to `submit()`.                         |
 | `getSnapshot()`                | Read the currently published cursor.                                                   |
 | `subscribe(fn)`                | Observe published cursors.                                                             |

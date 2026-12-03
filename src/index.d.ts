@@ -190,6 +190,8 @@ export interface Cursor<T = unknown, Root = T> extends CursorInspection<T> {
 }
 
 interface InspectorBaseOptions<T, R> extends Rules<T> {
+  /** Delay inspect() until this many milliseconds have elapsed since the last call. */
+  debounce?: number;
   /** Override default messages for this inspector. */
   messages?: Messages;
   latent?: boolean;
@@ -233,6 +235,7 @@ export interface Inspector<T = unknown, R = unknown> {
     active?: boolean
   ): MaybeAsync<Cursor<T | undefined>>;
   changed(initialValue: T, value: T): boolean;
+  /** With debounce configured, schedules inspection and returns the published cursor. */
   inspect(value?: T): MaybeAsync<Cursor<T | undefined>>;
   reinspect(): MaybeAsync<Cursor<T | undefined>>;
   reset(): MaybeAsync<Cursor<T | undefined>>;
@@ -240,15 +243,31 @@ export interface Inspector<T = unknown, R = unknown> {
   getSnapshot(): Cursor<T | undefined>;
   /** Receives the current cursor immediately and returns an unsubscribe function. */
   subscribe(subscriber: (cursor: Cursor<T | undefined>) => void): () => void;
-  /** Inspect and submit the given value, defaulting to the last value whose inspection completed. */
+  /** Inspect and submit the given value, the scheduled value, or the last completed value. */
   submit(value?: T): MaybeAsync<Awaited<R> | undefined>;
-  /** Prevent the form's default action and submit the given or last inspected value. */
+  /** Prevent the form's default action and delegate to submit. */
   handleSubmit(
     event: { preventDefault(): void },
     value?: T
   ): MaybeAsync<Awaited<R> | undefined>;
 }
 
+interface DebouncedInspector<T, R> extends Inspector<T, R> {
+  inspect(value?: T): Cursor<T | undefined>;
+}
+
+export function inspector<T = unknown, R = unknown>(
+  options: OriginalSubmitOptions<T, R> & { debounce: number }
+): DebouncedInspector<T, R>;
+export function inspector<T = unknown, R = unknown>(
+  options: ProjectedSubmitOptions<T, R> & { debounce: number }
+): DebouncedInspector<T, R>;
+export function inspector<T = unknown, R = unknown>(
+  options: DynamicSubmitOptions<T, R> & { debounce: number }
+): DebouncedInspector<T, R>;
+export function inspector<T = unknown, R = unknown>(
+  options: InspectorOptions<T, R> & { debounce: number }
+): DebouncedInspector<T, R>;
 export function inspector<T = unknown, R = unknown>(
   options: OriginalSubmitOptions<T, R>
 ): Inspector<T, R>;

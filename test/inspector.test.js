@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import nspect from "./nspect.js";
 
@@ -13,6 +13,64 @@ function observeRoot(inspector) {
 }
 
 describe("nspector", () => {
+  describe("debounced inspection", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it("keeps the published snapshot until the latest value stabilizes", () => {
+      const spec = vi.fn(() => true);
+      const inspector = nspector({ spec, debounce: 100 });
+      const subscriber = vi.fn();
+      inspector.subscribe(subscriber);
+      const initial = inspector.getSnapshot();
+
+      expect(inspector.inspect("first")).toBe(initial);
+      vi.advanceTimersByTime(75);
+      expect(inspector.inspect("latest")).toBe(initial);
+      vi.advanceTimersByTime(99);
+      expect(spec).not.toHaveBeenCalled();
+      expect(subscriber).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(1);
+      expect(spec).toHaveBeenCalledOnce();
+      expect(inspector.getSnapshot().value).toBe("latest");
+      expect(subscriber).toHaveBeenCalledTimes(2);
+    });
+
+    it("allows a running inspection to finish while another is scheduled", async () => {
+      const first = Promise.withResolvers();
+      const spec = vi.fn(() => true).mockReturnValueOnce(first.promise);
+      const inspector = nspector({ spec, debounce: 100 });
+
+      inspector.inspect("first");
+      vi.advanceTimersByTime(100);
+      const pending = inspector.getSnapshot();
+      expect(pending.pending).toBe(true);
+      expect(inspector.inspect("latest")).toBe(pending);
+
+      first.resolve(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(inspector.getSnapshot().value).toBe("first");
+      vi.advanceTimersByTime(100);
+      expect(inspector.getSnapshot().value).toBe("latest");
+    });
+
+    it("uses the scheduled value on submit and gives an explicit value priority", () => {
+      const spec = vi.fn(() => true);
+      const submit = vi.fn((value) => value);
+      const inspector = nspector({ spec, debounce: 100, submit });
+
+      inspector.inspect("scheduled");
+      expect(inspector.submit()).toBe("scheduled");
+      inspector.inspect("superseded");
+      expect(inspector.submit("explicit")).toBe("explicit");
+
+      vi.runAllTimers();
+      expect(spec).toHaveBeenCalledTimes(2);
+      expect(inspector.getSnapshot().value).toBe("explicit");
+    });
+  });
+
   it("uses the last inspected value when a submission omits the value", () => {
     const submit = vi.fn((value) => value);
     const onSubmitPrevented = vi.fn();
